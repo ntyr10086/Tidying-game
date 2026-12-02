@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>整理出租屋</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/game.css') }}">
+</head>
+<body>
+<div id="app">
+  <div class="top">
+    <button class="btn" id="bMenu">關卡</button>
+    <h1><span id="lvName">整理出租屋</span><small id="left">連線中…</small></h1>
+    <button class="btn" id="bSnd" aria-label="音效">音效開</button>
+    <button class="btn" id="bRe">重來</button>
+  </div>
+  <div class="bins" id="bins"></div>
+  <div class="pend" id="pend"></div>
+  <div class="shelf" id="shelf"><div class="slots" id="slots"></div></div>
+  <div class="area" id="area"><div class="scene" id="scene"></div><div id="field"></div></div>
+  <div class="ov" id="ov" hidden><div class="card" id="card"></div></div>
+  <div class="status" id="status" hidden>和伺服器斷線了，請確認 python app.py 還開著</div>
+</div>
+<div id="fx"></div>
+
+<script>window.CONFIG = {{ config|tojson }};</script>
+<script src="{{ url_for('static', filename='js/socket.io.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/game.js') }}"></script>
+</body>
+</html>
