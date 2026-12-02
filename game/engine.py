@@ -271,7 +271,7 @@ class Game:
         return {
             "idx": self.idx, "id": self.level["id"], "name": self.level["name"], "room": self.level["room"],
             "cap": self.cap, "limit": self.limit, "grace": self.GRACE, "total": self.total, "size": self.size, "world": WORLD,
-            "wall_y": self.room["wall_y"], "furniture": self.room["furniture"],
+            "wall_y": self.room["wall_y"], "furniture": [f for f in self.room["furniture"] if f.get("solid", True)],
             "items": [{k: it[k] for k in ("id", "cat", "v", "k", "x", "y", "drop", "rot")} for it in self.items if it["alive"]],
             "homes": self.room["homes"],
             "bins": self.bins, "pending": self.pending_view(),

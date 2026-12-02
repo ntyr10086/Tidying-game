@@ -100,3 +100,6 @@ img.px{width:100%;height:100%;object-fit:contain;image-rendering:pixelated;displ
 #field .board{position:absolute;left:0;top:0;height:4px;pointer-events:none;background:var(--bc);filter:brightness(.82);box-shadow:inset 0 1px 0 #fff6,0 1px 0 #5a3a4a;border-radius:1px}
 #field .board.k-hooks{height:3px;background:repeating-linear-gradient(90deg,var(--bc) 0 9px,#5a3a4a 9px 11px);filter:none}
 #field .board.k-basket{height:7px;filter:none;background:repeating-linear-gradient(45deg,#c98a3f 0 3px,#a96f2e 3px 6px);box-shadow:0 1px 0 #5a3a4a,inset 0 1px 0 #ffd59e;border-radius:2px}
+#field.playing .hc.s-surface,#field.playing .hc.s-floor{visibility:hidden}
+#field .hc.s-surface img.px,#field .hc.s-floor img.px{filter:drop-shadow(0 3px 0 rgba(70,35,50,.3))}
+#field .hc.s-surface.ghost,#field .hc.s-floor.ghost{opacity:.35;filter:grayscale(1) brightness(1.15)}

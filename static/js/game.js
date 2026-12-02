@@ -188,14 +188,15 @@ function buildHomes(items) {
     const c = count[h.cat]; if (!c) continue;
     const X0 = h.x / 100 * W, Y0 = h.y / 100 * H, ww = h.w / 100 * W, hh = h.h / 100 * H;
     const keys = Object.keys(c).map(Number).sort((a, b) => a - b), STEP = .55, GAP = .35;
-    let rows = 1, cols, units, cell = 0;                 // 試 1～最多層，挑物品能畫最大的那種
+    const flat = h.kind === 'surface' || h.kind === 'floor';   // 家具頂面、地毯：站著排，後排會被前排擋一點（有遠近）
+    let rows = 1, cols, units, cell = 0;                 // 試 1～最多排，挑物品能畫最大的那種
     for (let r = 1; r <= h.rows; r++) {
       const cs = keys.map(k => Math.ceil(c[k] / r));
       const u = cs.reduce((a, n) => a + 1 + (n - 1) * STEP, 0) + (keys.length - 1) * GAP + .2;
-      const cl = Math.min(hh / r * .92, ww / u);
+      const cl = Math.min(hh / r * (flat ? 1.6 : .92), ww / u);
       if (cl > cell * 1.03) { rows = r; cols = cs; units = u; cell = cl; }
     }
-    for (let r = 0; r < rows; r++) {                     // 每一層的木板（掛勾是在上面的橫桿、籃子是編織邊）
+    for (let r = 0; r < rows && !flat; r++) {            // 每一層的木板（掛勾是在上面的橫桿、籃子是編織邊）
       const el = document.createElement('div'); el.className = 'board k-' + h.kind;
       const y = h.kind === 'hooks' ? Y0 + r * hh / rows : Y0 + (r + 1) * hh / rows;
       el.style.cssText = `width:${ww}px;transform:translate(${X0}px,${y - (h.kind === 'basket' ? 5 : 2)}px);--bc:${h.color};z-index:${(h.kind === "basket" ? 45 : 5) + r * 50}`;
@@ -208,8 +209,9 @@ function buildHomes(items) {
       for (let i = 0; i < c[k]; i++) {
         const r = Math.floor(i / cols[si]), col = i % cols[si];
         const cx = x + col * cell * STEP, cy = h.kind === 'hooks' ? Y0 + r * hh / rows + 2 : Y0 + (r + 1) * hh / rows - cell - 1;   // 站在木板上（包包掛在橫桿下）
-        const el = document.createElement('div'); el.className = 'hc ghost';
-        el.style.cssText = `width:${cell}px;height:${cell}px;font-size:${cell * .86}px;transform:translate(${cx}px,${cy}px);z-index:${10 + r * 50 + col}`;
+        const el = document.createElement('div'); el.className = 'hc ghost s-' + h.kind;
+        const z = flat ? 10 + Math.round(cy + cell) * 3 + col : 10 + r * 50 + col;   // 家具上的：越前排畫越上面
+        el.style.cssText = `width:${cell}px;height:${cell}px;font-size:${cell * .86}px;transform:translate(${cx}px,${cy}px);z-index:${z}`;
         el.innerHTML = icon(h.cat, k);
         field.appendChild(el); sec.cells.push({ el, cx, cy, size: cell });
       }
@@ -261,6 +263,7 @@ function buildLevel(d) {
   });
   G.dropQueue = d.items.slice().sort((a, b) => a.drop - b.drop).map(it => G.itemsById[it.id]);
   buildHomes(d.items);
+  field.classList.add('playing');                        // 清空階段先藏起家具上、地毯上的位置提示
   G.t0 = performance.now(); G.askedTime = false; G.mistakes = 0;
   $('toast').hidden = true;
   G.slot = d.slot.map(s => ({ ...s, sEl: null }));
@@ -412,8 +415,9 @@ function toast(html, ms = 2600) {
 }
 function startTidy(boxes) {
   G.state = 'tidy'; G.boxes = boxes;
+  field.classList.remove('playing');
   $('shelf').classList.remove('warn'); $('shelf').classList.add('tray');
-  toast('<b>房間清空了！</b>現在把箱子裡的東西擺回牆上的櫃子：點下面的東西，再點它的位置。同款要放同一區。', 4500);
+  toast('<b>房間清空了！</b>現在把箱子裡的東西擺回房間：書櫃、床上、桌上、沙發、地毯……點下面的東西，再點它的位置。同款要放同一區。', 4500);
   openBox();
 }
 function openBox() {
@@ -467,7 +471,7 @@ function tidyTap(cx, cy) {
   if (busy || !sel) return;
   const r = area.getBoundingClientRect();
   const hit = homeAt((cx - r.left) / scaleX, (cy - r.top) / scaleY);
-  if (!hit) { toast('放到牆上的櫃子裡喔', 1400); return; }
+  if (!hit) { toast('放到房間裡淡淡的剪影那邊喔', 1400); return; }
   const it = sel; busy = true;
   socket.timeout(5000).emit('place', { id: it.id, home: hit.home.cat, section: hit.sec.k }, async (err, res) => {
     try { if (!err && res) await playTidy(res.events, it, hit); }
@@ -538,7 +542,7 @@ function showMenu() {
   $('ov').hidden = false;
 }
 function showRules() {
-  showCard(`<h2>怎麼玩</h2><ol class="rules"><li>點房間裡的物品，只拿得到最上面那件（被壓住的會變暗）。</li><li>符合上方箱子類別的會飛進箱子；不符合的放上暫存架。</li><li>箱子裝滿就換下一箱，暫存架上同類的會自己飛進去。</li><li>暫存架 ${CAP} 格全滿、或時間到就輸。</li><li>房間清空後要整理：把箱子裡的東西一件件放回牆上的櫃子，同款放同一區。放錯會扣星星。</li></ol><p>每關都一定解得開，但要動作快、別亂拿。</p>`,
+  showCard(`<h2>怎麼玩</h2><ol class="rules"><li>點房間裡的物品，只拿得到最上面那件（被壓住的會變暗）。</li><li>符合上方箱子類別的會飛進箱子；不符合的放上暫存架。</li><li>箱子裝滿就換下一箱，暫存架上同類的會自己飛進去。</li><li>暫存架 ${CAP} 格全滿、或時間到就輸。</li><li>房間清空後要整理：把箱子裡的東西一件件擺回房間裡它的位置（書櫃、床上、桌上、地毯…），同款放同一區。放錯會扣星星。</li></ol><p>每關都一定解得開，但要動作快、別亂拿。</p>`,
     [['開始整理', () => store.set('seenRules', true), 1]]);
 }
 
