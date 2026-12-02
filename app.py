@@ -37,7 +37,7 @@ def index():
 
 
 # ---------------- Socket 事件 ----------------
-# 前端 → 伺服器：hello、start_level、pick、time_up、place（整理階段）
+# 前端 → 伺服器：hello、start_level、pick、time_up、place / lift（整理階段）
 # 伺服器 → 前端：progress、level；pick 的結果用回呼（ack）直接回傳事件清單
 
 @socketio.on("hello")
@@ -84,16 +84,26 @@ def on_time_up(*_):
 
 @socketio.on("place")
 def on_place(data):
-    """整理階段：把箱子裡的一件放到某個收納位置的某一區。"""
+    """整理階段：把托盤上的一件塞進收納家具（第 c 個、第 shelf 層、左上角 col,row、rot 轉向）。"""
     g = games.get(request.sid)
     if not g:
         return {"events": []}
     try:
-        events = g.place(int(data["id"]), str(data["home"]), int(data["section"]))
+        events = g.place(int(data["id"]), int(data["c"]), int(data["shelf"]), int(data["col"]), int(data["row"]), bool(data.get("rot")))
     except (KeyError, TypeError, ValueError):
         return {"events": []}
     _record(g, events)
     return {"events": events}
+
+
+@socketio.on("lift")
+def on_lift(data):
+    """整理階段：把收好的一件拿出來重排。"""
+    g = games.get(request.sid)
+    try:
+        return {"events": g.lift(int(data["id"])) if g else []}
+    except (KeyError, TypeError, ValueError):
+        return {"events": []}
 
 
 def _record(g, events):

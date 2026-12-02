@@ -103,3 +103,56 @@ img.px{width:100%;height:100%;object-fit:contain;image-rendering:pixelated;displ
 #field.playing .hc.s-surface,#field.playing .hc.s-floor{visibility:hidden}
 #field .hc.s-surface img.px,#field .hc.s-floor img.px{filter:drop-shadow(0 3px 0 rgba(70,35,50,.3))}
 #field .hc.s-surface.ghost,#field .hc.s-floor.ghost{opacity:.35;filter:grayscale(1) brightness(1.15)}
+
+/* ---- 收納（打開家具、拼著塞進去） ---- */
+#badges{position:absolute;inset:0;pointer-events:none;z-index:20}
+.sbadge{position:absolute;border-radius:6px;box-shadow:0 0 0 2px #fff8,inset 0 0 0 2px #fff6;animation:glow 1.6s infinite;pointer-events:auto;cursor:pointer}
+.sbadge>span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:3px;background:#fffaf2f0;border-radius:10px;padding:2px 7px 2px 3px;box-shadow:0 2px 0 #0003;font-size:22px;line-height:1;white-space:nowrap}
+.sbadge>span img.px{width:22px;height:22px}
+.sbadge b{font-size:13px;color:var(--ink)}
+.sbadge.full{animation:none;box-shadow:none}
+.sbadge.full>span{background:#e2f5df}
+.sbadge.full b{color:var(--ok)}
+.sbadge.pop>span{animation:put .4s cubic-bezier(.3,1.6,.6,1)}
+@keyframes glow{50%{box-shadow:0 0 0 3px #fff,inset 0 0 0 2px #fffa}}
+.cab{position:absolute;inset:0;z-index:35;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:#14302a00;transition:background .3s;padding:8px}
+.cab.open{background:#14302ad0}
+.cabhead{display:flex;align-items:center;gap:6px;color:#fff;font-size:20px;opacity:0;transition:opacity .3s}
+.cabhead img.px{width:28px;height:28px}.cabhead span{font-size:15px;opacity:.85;margin-left:6px;font-variant-numeric:tabular-nums}
+.cab.open .cabhead{opacity:1}
+.cabf{position:relative;padding:10px;background:var(--cc);border:3px solid #5a3a4a;border-radius:8px;box-shadow:0 8px 0 #0005,inset 0 2px 0 #fff6;perspective:700px;transform:scale(.4);opacity:0;transition:transform .32s cubic-bezier(.3,1.3,.6,1),opacity .2s}
+.cab.open .cabf{transform:none;opacity:1}
+.cab.closing .cabf{transform:scale(.4);opacity:0;transition-delay:.25s}
+.cabin{display:flex;flex-direction:column;gap:calc(var(--cell)*.3);padding:6px;background:#00000038;border-radius:4px;box-shadow:inset 0 10px 14px #0005,inset 0 0 0 3px #0003}
+.srow{position:relative;background:linear-gradient(#0000003a,#0000 40%),#fff2;border-radius:2px;box-shadow:0 5px 0 #8a5a33,0 7px 0 #5a3a4a}
+.k-fridge .srow{box-shadow:0 4px 0 #cfe3ee,0 6px 0 #9fb3bf;background:linear-gradient(#bfe8ff55,#fff3)}
+.k-chest .srow,.k-drawer .srow{box-shadow:inset 0 0 0 2px #0002}
+.gcell{position:absolute;box-shadow:inset 0 0 0 1px #ffffff22}
+.gcell.bad{animation:bad .5s}
+.piece{position:absolute;display:grid;place-items:end center;padding-bottom:3px;border-radius:6px;background:color-mix(in srgb,var(--pc) 35%,#fffaf2);box-shadow:inset 0 0 0 2px #5a3a4a,inset 0 -4px 0 #0002,0 2px 0 #0004;z-index:2;cursor:pointer}
+.piece>div{display:grid;place-items:center;line-height:1}
+.piece.put{animation:put .3s cubic-bezier(.3,1.6,.6,1)}
+.cab.tidy .piece{box-shadow:inset 0 0 0 2px #5a3a4a,0 0 8px #fff6a8}
+.doors{position:absolute;inset:0;pointer-events:none;transform-style:preserve-3d}
+.doors i{position:absolute;top:0;bottom:0;background:var(--cc);box-shadow:inset 0 0 0 3px #5a3a4a,inset 0 0 0 7px #fff3;transition:transform .45s cubic-bezier(.4,.1,.3,1)}
+.doors .door.l{left:0;width:50%;transform-origin:left center;border-radius:6px 0 0 6px}
+.doors .door.r{right:0;width:50%;transform-origin:right center;border-radius:0 6px 6px 0}
+.doors .door.one{left:0;width:100%;transform-origin:left center;border-radius:6px}
+.doors .door::after{content:"";position:absolute;top:44%;width:4px;height:12%;border-radius:2px;background:#5a3a4a}
+.doors .door.l::after{right:7px}.doors .door.r::after{left:7px}.doors .door.one::after{right:9px;height:24%;top:38%}
+.k-bookcase .doors i{background:linear-gradient(135deg,#bfe8ff99,#ffffff55 40%,#bfe8ff88);box-shadow:inset 0 0 0 5px var(--cc),inset 0 0 0 7px #5a3a4a}
+.doors .dw{left:0;right:0;background:repeating-linear-gradient(var(--cc) 0 calc(var(--cell)*1.1),#5a3a4a calc(var(--cell)*1.1) calc(var(--cell)*1.1 + 3px));transform-origin:bottom center}
+.doors .lid{left:0;right:0;transform-origin:top center;border-radius:8px}
+.cab.open .door.l{transform:rotateY(-104deg)}
+.cab.open .door.r{transform:rotateY(104deg)}
+.cab.open .door.one{transform:rotateY(-110deg)}
+.cab.open .dw{transform:translateY(105%) scaleY(.15);opacity:0;transition:transform .45s,opacity .45s}
+.cab.open .lid{transform:rotateX(100deg)}
+.cabbtn{display:flex;gap:10px;opacity:0;transition:opacity .3s}
+.cab.open .cabbtn{opacity:1}
+.cabf.nope{animation:nope .3s}
+.titem .shp{position:absolute;right:-2px;bottom:-2px;display:grid;grid-template-columns:repeat(var(--w),5px);grid-template-rows:repeat(var(--h),5px);gap:1px;padding:2px;background:#fffaf2;border-radius:3px;box-shadow:0 0 0 1px #5a3a4a}
+.titem .shp u{background:#5a3a4a;border-radius:1px}
+.titem.spin img.px{animation:spin .25s}
+@keyframes spin{from{transform:rotate(-90deg)}}
+.cab.closing{pointer-events:none}

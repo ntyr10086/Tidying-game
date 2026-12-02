@@ -28,77 +28,76 @@ CATEGORIES = {
 #   furniture：靠牆的矮家具，東西可以掉在上面。
 #     x / y：家具「地面上的」左後角（%）；w：寬；d：深（往前多少）；h：高（%）
 #     top / front：頂面、正面顏色（沒有像素背景圖時用）
-#   homes：整理階段把東西放回去的位置，散在房間各處（牆上層架、床上、流理台、餐桌、沙發、茶几、地毯…）。
-#     x / y / w / h：畫面上的範圍（%）；cat：放哪一類；rows：最多幾排（遊戲會自己挑放得最大的排數）
-#     kind：shelf 牆上層架、hooks 掛勾、surface 家具頂面（站著排、前後有遠近）、floor 地毯上
-#     家具上的位置用 _on(家具, ...) 算，會自動對齊家具頂面。
-#   rug：地毯（只是背景裝飾，畫在地板上）。
+#   storage：收納家具（整理階段點它 → 打開門／拉出抽屜／掀開箱蓋，把東西拼著塞進去）。
+#     x / y / w / h：在畫面上的位置（%）；cat：收哪一類；kind：外觀和打開的方式
+#       bookcase 玻璃門書櫃、wardrobe 衣櫃、cabinet 櫥櫃、fridge 冰箱、drawer 抽屜櫃、chest 有蓋的箱子
+#     裡面有幾層、每層多寬，遊戲會依這關要收的東西自動算（保證塞得下）。
+#   rug / window：背景裝飾。
 #   static/rooms/<房間>.png 存在就用那張當背景（由 tools/make_rooms.py 依這裡的資料畫）。
-def _f(name, x, y, w, d, h, top, front, solid=True):
-    """solid=False：擺在房間中間的桌子。清空階段東西直接掉在地上（不會卡在桌面，避免前後互相整個擋住），
-    只在整理階段當擺放的位置。"""
-    return {"name": name, "x": x, "y": y, "w": w, "d": d, "h": h, "top": top, "front": front, "solid": solid}
+def _f(name, x, y, w, d, h, top, front):
+    return {"name": name, "x": x, "y": y, "w": w, "d": d, "h": h, "top": top, "front": front}
 
 
-def _wall(cat, x, y, w, h, kind="shelf", color="#c98a5c", rows=4):
-    return {"cat": cat, "x": x, "y": y, "w": w, "h": h, "rows": rows, "kind": kind, "color": color}
+def _s(cat, kind, x, y, w, h, color, name):
+    return {"cat": cat, "kind": kind, "x": x, "y": y, "w": w, "h": h, "color": color, "name": name}
 
-
-def _on(f, cat, left=0.0, right=1.0, rows=3, pad=1.5):
-    """放在家具頂面上：left/right 是用家具寬度的哪一段（0～1）。"""
-    x0 = f["x"] + f["w"] * left + pad
-    x1 = f["x"] + f["w"] * right - pad
-    top = f["y"] - f["h"]                     # 頂面在畫面上的上緣
-    return {"cat": cat, "x": round(x0, 2), "y": round(top + 1, 2), "w": round(x1 - x0, 2), "h": round(f["d"] - 2, 2),
-            "rows": rows, "kind": "surface", "color": f["top"]}
-
-
-_BED = _f("床", 2, 38, 50, 30, 5, "#a9d4ff", "#7fb0e6")
-_DESK = _f("書桌", 62, 40, 34, 12, 8, "#e0a678", "#c98a5c")
-_COUNTER = _f("流理台", 0, 38, 60, 12, 7, "#f7f2ea", "#ffd59e")
-_TABLE = _f("餐桌", 12, 60, 76, 16, 8, "#e0a678", "#c98a5c", solid=False)
-_SOFA = _f("沙發", 4, 38, 92, 14, 6, "#9ad7c4", "#6fb8a2")
-_COFFEE = _f("茶几", 18, 62, 64, 16, 6, "#e0a678", "#c98a5c", solid=False)
 
 ROOMS = {
     "bed": {
         "name": "臥室", "wall": "#fde3e8", "floor": "#e5b98d", "wall_y": 38,
-        "furniture": [_BED, _DESK],
-        "rug": {"x": 16, "y": 76, "w": 68, "h": 20, "color": "#c7e8b0"},
-        "window": {"x": 58, "y": 3, "w": 36, "h": 13},
-        "homes": [
-            _wall("book", 2, 3, 46, 30, color="#b9784a"),                  # 牆上書櫃
-            _wall("bag", 54, 20, 44, 14, kind="hooks", color="#8a6fd1", rows=3),   # 窗戶下的掛勾
-            _on(_BED, "plush", 0.02, 0.98, rows=3),                         # 娃娃排在床上
-            {"cat": "toy", "x": 22, "y": 78, "w": 56, "h": 13, "rows": 3, "kind": "floor", "color": "#c7e8b0"},  # 玩具排在地毯上
+        "furniture": [_f("床", 2, 40, 46, 28, 5, "#a9d4ff", "#7fb0e6")],
+        "rug": {"x": 8, "y": 74, "w": 50, "h": 20, "color": "#c7e8b0"},
+        "storage": [
+            _s("book", "bookcase", 2, 4, 26, 33, "#b9784a", "書櫃"),
+            _s("plush", "cabinet", 31, 8, 24, 20, "#f4a7bf", "娃娃櫃"),
+            _s("bag", "wardrobe", 70, 2, 28, 37, "#c98a5c", "衣櫃"),
+            _s("toy", "chest", 64, 80, 30, 15, "#6fb0d8", "玩具箱"),
         ],
     },
     "kitchen": {
         "name": "廚房", "wall": "#dff4e8", "floor": "#efe3cf", "wall_y": 38,
-        "furniture": [_COUNTER, _TABLE],
-        "homes": [
-            _wall("drink", 2, 3, 30, 28, color="#7fb0e6"),
-            _wall("dairy", 35, 3, 30, 28, color="#e8d27a"),
-            _wall("snack", 68, 3, 30, 28, color="#c98a5c"),
-            _on(_COUNTER, "bread", 0.0, 1.0, rows=2),                       # 麵包排在流理台上
-            _on(_TABLE, "fruit", 0.0, 0.5, rows=3),                         # 水果、甜點擺在餐桌上
-            _on(_TABLE, "dessert", 0.5, 1.0, rows=3),
+        "furniture": [_f("流理台", 0, 38, 62, 12, 7, "#f7f2ea", "#ffd59e")],
+        "storage": [
+            _s("snack", "cabinet", 2, 3, 28, 16, "#ffd59e", "零食櫃"),
+            _s("bread", "cabinet", 33, 3, 28, 16, "#e0a678", "麵包櫃"),
+            _s("dairy", "fridge", 68, 3, 30, 17, "#f2f7fa", "冰箱上層"),
+            _s("drink", "fridge", 68, 21, 30, 18, "#f2f7fa", "冰箱下層"),
+            _s("fruit", "drawer", 2, 43, 58, 7, "#ffd59e", "流理台抽屜"),
+            _s("dessert", "cabinet", 64, 76, 30, 18, "#f4a7bf", "點心櫃"),
         ],
     },
     "living": {
         "name": "客廳", "wall": "#ece0fb", "floor": "#d9a57a", "wall_y": 38,
-        "furniture": [_SOFA, _COFFEE],
-        "rug": {"x": 4, "y": 80, "w": 92, "h": 18, "color": "#ffb3a7"},
-        "homes": [
-            _wall("book", 2, 3, 30, 28, color="#b9784a"),
-            _wall("plant", 35, 3, 30, 28, color="#7cb36a"),                # 窗台上的盆栽架
-            _wall("gadget", 68, 3, 30, 28, color="#6b7bc4"),               # 電視櫃
-            _on(_SOFA, "cushion", 0.0, 1.0, rows=2),                        # 抱枕排在沙發上
-            _on(_COFFEE, "snack", 0.0, 0.5, rows=3),                        # 零食、飲料擺在茶几上
-            _on(_COFFEE, "drink", 0.5, 1.0, rows=3),
-            {"cat": "toy", "x": 12, "y": 82, "w": 76, "h": 12, "rows": 3, "kind": "floor", "color": "#ffb3a7"},
+        "furniture": [_f("沙發", 18, 40, 64, 13, 6, "#9ad7c4", "#6fb8a2")],
+        "rug": {"x": 22, "y": 66, "w": 56, "h": 18, "color": "#ffb3a7"},
+        "storage": [
+            _s("book", "bookcase", 2, 4, 14, 34, "#b9784a", "書櫃"),
+            _s("plant", "cabinet", 20, 3, 28, 13, "#7cb36a", "花架櫃"),
+            _s("gadget", "cabinet", 52, 3, 28, 13, "#6b7bc4", "電視櫃"),
+            _s("snack", "drawer", 84, 4, 14, 34, "#c98a5c", "零食抽屜櫃"),
+            _s("cushion", "chest", 4, 84, 28, 13, "#5f9e8f", "抱枕收納箱"),
+            _s("drink", "fridge", 38, 86, 22, 12, "#f2f7fa", "小冰箱"),
+            _s("toy", "chest", 66, 84, 30, 13, "#6fb0d8", "玩具箱"),
         ],
     },
+}
+
+# 物品在收納空間裡佔幾格（寬, 高），依造型不同（第幾種圖）：高的書、大的熊、扁的麵包…
+# 收納時可以轉 90 度。
+SHAPES = {
+    "book":    [(1, 2), (1, 2), (2, 2), (1, 1)],
+    "plush":   [(2, 2), (1, 2), (2, 2), (1, 2)],
+    "bag":     [(2, 1), (2, 2), (2, 1), (2, 2)],
+    "toy":     [(1, 1), (2, 1), (1, 1), (2, 2)],
+    "fruit":   [(1, 1), (1, 1), (2, 1), (1, 1)],
+    "bread":   [(2, 1), (1, 1), (2, 1)],
+    "drink":   [(1, 2), (1, 2), (1, 2), (1, 1)],
+    "dessert": [(1, 1), (2, 1), (1, 1)],
+    "dairy":   [(1, 1), (2, 1), (1, 1)],
+    "snack":   [(2, 1), (1, 1), (1, 2)],
+    "gadget":  [(2, 1), (1, 2), (2, 1)],
+    "cushion": [(2, 2), (2, 1), (2, 2)],
+    "plant":   [(1, 2), (1, 1), (1, 2)],
 }
 
 # 每關的箱子：(類別, 這箱要裝幾件)。同一類可以出好幾箱，箱子大小不一樣比較難算。

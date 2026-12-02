@@ -69,17 +69,57 @@ def wall_and_floor(d, room, pattern):
     return wy
 
 
+def storage(d, st, floor_color):
+    """收納家具（關著的樣子）。打開後的樣子由遊戲畫面畫。"""
+    x0, x1 = X(st["x"]), X(st["x"] + st["w"])
+    y0, y1 = Y(st["y"]), Y(st["y"] + st["h"])
+    col, kind = st["color"], st["kind"]
+    on_floor = kind in ("chest",) or st["y"] > 45
+    if on_floor:                                                     # 地上的：頂面＋影子，有立體感
+        d.line([x0 + 1, y1, x1 - 1, y1], fill=shade(floor_color, 0.75))
+        rect(d, x0, y0 - 3, x1, y0 + 1, shade(col, 1.18))
+    rect(d, x0, y0, x1, y1, col)
+    d.line([x0 + 1, y0 + 1, x1 - 2, y0 + 1], fill=shade(col, 1.15))
+    mid = (x0 + x1) // 2
+    if kind == "bookcase":
+        rect(d, x0 + 2, y0 + 2, x1 - 2, y1 - 3, "#d8eef8")
+        n = 3
+        for k in range(n):                                           # 玻璃後面看得到書背
+            yb = y0 + 2 + (y1 - y0 - 5) * (k + 1) // n
+            d.line([x0 + 2, yb, x1 - 3, yb], fill=shade(col, 0.8))
+            for xx in range(x0 + 3, x1 - 3, 2):
+                h = 3 + (xx * 7 + k) % 3
+                d.line([xx, yb - h, xx, yb - 1], fill=["#e2504c", "#3e9a5a", "#2f86c9", "#e0a526"][(xx + k) % 4])
+        d.line([mid, y0 + 2, mid, y1 - 4], fill=col)
+        d.point((x0 + 3, y0 + 3), fill="#ffffff"); d.point((mid + 2, y0 + 3), fill="#ffffff")
+    elif kind in ("wardrobe", "cabinet"):
+        d.line([mid, y0 + 2, mid, y1 - 2], fill=INK)
+        hy = (y0 + y1) // 2
+        d.line([mid - 2, hy - 1, mid - 2, hy + 1], fill=INK); d.line([mid + 2, hy - 1, mid + 2, hy + 1], fill=INK)
+        d.rectangle([x0 + 2, y0 + 2, mid - 2, y1 - 3], outline=shade(col, 0.85))
+        d.rectangle([mid + 2, y0 + 2, x1 - 3, y1 - 3], outline=shade(col, 0.85))
+        if kind == "wardrobe":
+            rect(d, x0 - 1, y0 - 2, x1 + 1, y0 + 1, shade(col, 0.85))
+    elif kind == "fridge":
+        d.line([x0 + 3, y0 + 3, x0 + 3, y1 - 4], fill="#9fb3bf")
+        d.point((x1 - 4, y0 + 3), fill="#ff8fab"); d.point((x1 - 6, y0 + 4), fill="#8fd3ff")
+    elif kind == "drawer":
+        n = max(1, (y1 - y0) // 7)
+        for k in range(n):
+            yy = y0 + (y1 - y0) * k // n
+            if k:
+                d.line([x0 + 1, yy, x1 - 2, yy], fill=INK)
+            cy = yy + (y1 - y0) // n // 2
+            d.line([mid - 2, cy, mid + 2, cy], fill=INK)
+    elif kind == "chest":
+        ly = y0 + max(2, (y1 - y0) // 3)
+        d.line([x0, ly, x1 - 1, ly], fill=INK)
+        rect(d, mid - 2, ly - 1, mid + 2, ly + 3, "#ffd95a")
+
+
 def homes(d, room):
-    """牆上的收納位置的背板（位置和 game/levels.py 的 homes 一樣）。
-    每一層的木板、掛勾、籃子邊由遊戲畫面依物品數量自己畫（層數會變）。"""
-    for h in room["homes"]:
-        if h["kind"] != "shelf":              # 掛勾由遊戲畫面畫；家具上、地毯上的位置不用背板
-            continue
-        x0, x1 = X(h["x"]), X(h["x"] + h["w"])
-        y0, y1 = Y(h["y"]), Y(h["y"] + h["h"])
-        col = h["color"]
-        rect(d, x0, y0 - 1, x1, y1 + 1, shade(col, 1.35))
-        d.line([x0 + 1, y0, x1 - 2, y0], fill=shade(col, 1.5))
+    for st in room.get("storage", []):
+        storage(d, st, room["floor"])
 
 
 def window(d, x, y, w, h):
@@ -106,20 +146,20 @@ def bedroom():
     for j, yy in enumerate(range(4, wy - 4, 8)):                        # 點點壁紙
         for xx in range(4 + (j % 2) * 4, W, 8):
             d.point((xx, yy), fill=shade(ROOM["wall"], 0.9))
-    w = ROOM["window"]
-    window(d, X(w["x"]), Y(w["y"]), X(w["w"]), Y(w["h"]))
-    homes(d, ROOM)
     rug(d, ROOM)
-    bed, desk = ROOM["furniture"]
+    walls = [st for st in ROOM["storage"] if st["y"] < 40]
+    for st in walls:
+        storage(d, st, ROOM["floor"])
+    bed = ROOM["furniture"][0]
     x0, t0, x1, t1, b = box(d, bed)
     rect(d, x0, t0 - 3, x1, t0 + 1, "#e0a678")                           # 床頭
+    rect(d, x0 + 3, t0 + 3, x0 + 15, t0 + 8, "#fffaf3")                   # 枕頭
     d.line([x0 + 1, t0 + 14, x1 - 2, t0 + 14], fill="#fffaf3")           # 被子翻邊
     for xx in range(x0 + 4, x1 - 2, 6):
         d.point((xx, t1 + 3), fill="#d0e8ff")
-    x0, t0, x1, t1, b = box(d, desk)
-    d.line([(x0 + x1) // 2 - 2, t1 + 4, (x0 + x1) // 2 + 2, t1 + 4], fill=INK)
-    rect(d, x1 - 9, t0 - 6, x1 - 3, t0 + 2, "#fff3b0")                    # 小檯燈
-    d.line([x1 - 6, t0 + 2, x1 - 6, t0 + 4], fill=INK)
+    for st in ROOM["storage"]:
+        if st not in walls:
+            storage(d, st, ROOM["floor"])
     return im
 
 
@@ -130,21 +170,17 @@ def kitchen():
         d.line([0, yy, W, yy], fill="#ffffff")
         for xx in range(0 if (yy // 6) % 2 else 3, W, 6):
             d.line([xx, yy, xx, yy + 5], fill="#ffffff")
-    homes(d, ROOM)
-    counter, table = ROOM["furniture"]
+    counter = ROOM["furniture"][0]
+    st = {s["cat"]: s for s in ROOM["storage"]}
+    for k in ("snack", "bread"):
+        storage(d, st[k], ROOM["floor"])
+    # 冰箱：上下兩門一台
+    rect(d, X(68), Y(3), X(98), Y(39), "#f2f7fa")
+    storage(d, st["dairy"], ROOM["floor"]); storage(d, st["drink"], ROOM["floor"])
     x0, t0, x1, t1, b = box(d, counter)
-    n = 4; wseg = (x1 - x0) // n
-    for k in range(n):                                                   # 抽屜把手
-        cx = x0 + k * wseg
-        d.line([cx + wseg // 2 - 2, t1 + 3, cx + wseg // 2 + 2, t1 + 3], fill=INK)
-    # 冰箱（右邊靠牆，矮的那種）
-    rect(d, X(66), Y(30), X(96), Y(38) + 1, "#f2f7fa")
-    d.line([X(66) + 3, Y(32), X(66) + 3, Y(36)], fill="#9fb3bf")
-    x0, t0, x1, t1, b = box(d, table)
-    rect(d, x0 + 3, t0 + 2, x1 - 3, t1 - 2, "#fffaf3")                    # 桌巾
-    for xx in range(x0 + 5, x1 - 4, 4):
-        d.point((xx, t0 + 3), fill="#ff8fab"); d.point((xx, t1 - 3), fill="#ff8fab")
-    d.line([x0 + 2, b, x0 + 2, b + 2], fill=INK); d.line([x1 - 3, b, x1 - 3, b + 2], fill=INK)
+    rect(d, x0 + 32, t0 + 2, x0 + 44, t1 - 2, "#c9d6de")                  # 水槽
+    storage(d, st["fruit"], ROOM["floor"])                                # 流理台的抽屜
+    storage(d, st["dessert"], ROOM["floor"])
     return im
 
 
@@ -153,9 +189,13 @@ def living():
     wy = wall_and_floor(d, ROOM, "planks")
     for xx in range(0, W, 8):                                            # 直條壁紙
         d.line([xx, 0, xx, wy - 3], fill=shade(ROOM["wall"], 0.95))
-    homes(d, ROOM)
+    rect(d, X(36), Y(18), X(64), Y(30), "#3a3f5c")                       # 電視
+    rect(d, X(36) + 2, Y(18) + 2, X(64) - 2, Y(30) - 2, "#7fa8d8")
     rug(d, ROOM)
-    sofa, coffee = ROOM["furniture"]
+    walls = [s for s in ROOM["storage"] if s["y"] < 40]
+    for s_ in walls:
+        storage(d, s_, ROOM["floor"])
+    sofa = ROOM["furniture"][0]
     rect(d, X(sofa["x"]), Y(sofa["y"] - sofa["h"]) - 4, X(sofa["x"] + sofa["w"]), Y(sofa["y"] - sofa["h"]) + 2, shade(sofa["top"], 0.92))
     x0, t0, x1, t1, b = box(d, sofa)
     for k in range(1, 3):                                                # 坐墊分隔
@@ -163,9 +203,9 @@ def living():
         d.line([xx, t0 + 1, xx, t1 - 1], fill=shade(sofa["top"], 0.85))
     rect(d, x0 - 2, t0 - 4, x0 + 5, b, shade(sofa["front"], 0.95))       # 扶手
     rect(d, x1 - 5, t0 - 4, x1 + 2, b, shade(sofa["front"], 0.95))
-    x0, t0, x1, t1, b = box(d, coffee)
-    d.line([x0 + 2, t0 + 2, x1 - 3, t0 + 2], fill="#f0c49a")
-    d.line([x0 + 2, b, x0 + 2, b + 2], fill=INK); d.line([x1 - 3, b, x1 - 3, b + 2], fill=INK)
+    for s_ in ROOM["storage"]:
+        if s_ not in walls:
+            storage(d, s_, ROOM["floor"])
     return im
 
 
