@@ -617,13 +617,46 @@ function showCard(html, buttons) {
 }
 function showMenu() {
   const c = $('card');
-  c.innerHTML = '<h2>整理出租屋</h2><p>把房間裡的東西收進上面的箱子。</p>' + C.levels.map((lv, i) => {
+  c.innerHTML = '<h2>整理出租屋</h2>' + accountHTML() + C.levels.map((lv, i) => {
     const lock = i >= prog.unlocked, pb = prog.best[lv.id], ps = (prog.stars || {})[lv.id] || 0;
     const em = lv.cats.slice(0, 4).map(k => CATS[k].emoji[0]).join('');
     return `<button class="lv" data-i="${i}" ${lock ? 'disabled' : ''}><span class="em">${em}</span><span><b>${lv.name}</b><small>${lv.cats.length} 類 · ${lv.total} 件 · 限時 ${fmt(lv.time)}</small></span><span class="st">${lock ? '未解鎖' : pb ? `${'★'.repeat(ps)}<br>最佳 ${fmt(pb)}` : '可玩'}</span></button>`;
-  }).join('') + '<p class="note">進度存在執行 app.py 的電腦裡（data/progress.json）。</p>';
+  }).join('') + `<p class="note">${C.cloudSave ? '進度存在雲端資料庫（MongoDB）。' : '進度存在伺服器的 data/progress.json。'}${C.user ? '' : '沒登入時進度只跟著這個瀏覽器。'}</p>`;
   c.querySelectorAll('.lv').forEach(b => b.onclick = () => startLevel(+b.dataset.i));
+  bindAccount(c);
   $('ov').hidden = false;
+}
+
+// ---- 帳號登入（自己設定帳號密碼）----
+// 登入或註冊成功後重新整理，之後進度存在帳號裡（沒登入時玩的進度會併進去）。
+function accountHTML() {
+  if (C.user) return `<div class="acct"><span>已登入：<b></b><small>進度存在帳號裡，換裝置登入也在。</small></span><button class="btn" id="bLogout">登出</button></div>`;
+  return `<form class="acct login" id="fLogin" autocomplete="on"><span>登入後進度存在帳號裡，換手機也能接著玩。</span>
+    <input name="name" placeholder="帳號（2～20 字）" autocomplete="username" maxlength="20" required>
+    <input name="password" type="password" placeholder="密碼（至少 6 字）" autocomplete="current-password" maxlength="128" required>
+    <div class="row"><button class="btn main" type="submit" data-act="login">登入</button><button class="btn" type="submit" data-act="register">註冊新帳號</button></div>
+    <small class="err" id="lErr"></small></form>`;
+}
+function bindAccount(c) {
+  if (C.user) { c.querySelector('.acct b').textContent = C.user.name; $('bLogout').onclick = logout; return; }
+  const f = $('fLogin');
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const act = (e.submitter && e.submitter.dataset.act) || 'login';
+    if (act === 'register') f.password.autocomplete = 'new-password';
+    $('lErr').textContent = act === 'login' ? '登入中…' : '註冊中…';
+    try {
+      const r = await fetch('/auth/' + act, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: f.name.value, password: f.password.value, guest: player }) });
+      const j = await r.json();
+      if (!j.ok) { $('lErr').textContent = j.error || '失敗了，再試一次'; return; }
+      location.reload();
+    } catch (err) { $('lErr').textContent = '連不上伺服器，再試一次'; }
+  };
+}
+async function logout() {
+  try { await fetch('/auth/logout', { method: 'POST' }); } catch (e) {}
+  location.reload();
 }
 function showRules() {
   showCard(`<h2>怎麼玩</h2><ol class="rules"><li>點房間裡的物品，只拿得到最上面那件（被壓住的會變暗）。</li><li>符合上方箱子類別的會飛進箱子；不符合的放上暫存架。</li><li>箱子裝滿就換下一箱，暫存架上同類的會自己飛進去。</li><li>暫存架 ${CAP} 格全滿、或時間到就輸。</li><li>房間清空後要收納：打開書櫃、衣櫃、冰箱、抽屜、玩具箱，把東西轉向、拼著塞進去。放錯家具會扣星星。</li></ol><p>每關都一定解得開，但要動作快、別亂拿。</p>`,

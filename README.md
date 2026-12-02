@@ -7,6 +7,8 @@ Python Flask ＋ Flask-SocketIO（規則在伺服器）、前端自寫 2.5D 物�
 
 **想要一個網址就能玩？** 照 [部署到Render.md](部署到Render.md) 免費部署到 Render。
 
+**帳號登入、MongoDB 雲端存檔：** 照 [加入帳號登入與MongoDB.md](加入帳號登入與MongoDB.md) 設定兩個環境變數（不設也能玩）。
+
 ---
 
 ## 執行步驟

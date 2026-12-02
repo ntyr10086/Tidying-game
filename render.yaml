@@ -12,3 +12,7 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.7
+      - key: SECRET_KEY          # 登入狀態加密用，Render 自動產生
+        generateValue: true
+      - key: MONGODB_URI         # 到 Render 的 Environment 頁面自己填 MongoDB Atlas 的連線字串（見 加入帳號登入與MongoDB.md）
+        sync: false

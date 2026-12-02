@@ -1,16 +1,25 @@
 """《整理出租屋》Flask + Socket.IO 版
 
 啟動：python app.py   然後打開 http://127.0.0.1:5000
+
+環境變數（都可以不設，不設就是本機單機版）：
+  MONGODB_URI       MongoDB 連線字串（例如 Atlas 的 mongodb+srv://...），帳號和存檔改存雲端
+  SECRET_KEY        登入狀態加密用的一串亂碼（在 Render 按 Generate 產生）
 """
-from flask import Flask, render_template, request
+import os
+
+from flask import Flask, jsonify, render_template, request, session
 from flask_socketio import SocketIO, emit
 
-from game import progress, sprites
+from game import accounts, progress, sprites
 from game.engine import Game
 from game.levels import CATEGORIES, ROOMS, LEVELS, SLOT_CAPACITY, ACTIVE_BINS
 
 app = Flask(__name__)
-app.config["SECRET_KEY"] = "tidy-room-local"
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or "tidy-room-local"
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = bool(os.environ.get("RENDER"))      # Render 上是 https
+app.config["PERMANENT_SESSION_LIFETIME"] = 60 * 60 * 24 * 30               # 登入記住 30 天
 socketio = SocketIO(app)
 
 # 每類有幾種造型（有像素圖就看圖的張數，沒有就看 emoji 數）。整理時同款要排在一起。
@@ -32,8 +41,51 @@ def index():
         "sprites": sprites.item_sprites(CATEGORIES),
         "roomImages": sprites.room_backgrounds(ROOMS),
         "cap": SLOT_CAPACITY, "bins": ACTIVE_BINS,
+        "user": current_user(),
+        "cloudSave": progress.backend() == "mongodb",
     }
     return render_template("index.html", config=config)
+
+
+# ---------------- 帳號登入（自己設定帳號密碼） ----------------
+# 登入後把帳號記在 Flask session（加密的 cookie，30 天），Socket 連線時用它找存檔。
+def current_user():
+    if session.get("uid"):
+        return {"name": session.get("name", "")}
+    return None
+
+
+def _sign_in(uid, name, guest):
+    session.permanent = True
+    session["uid"], session["name"] = uid, name
+    progress.adopt_guest(uid, str(guest or "")[:64], {"name": name})   # 沒登入時玩的進度併進帳號
+    return jsonify(ok=True, user=current_user())
+
+
+@app.post("/auth/register")
+def auth_register():
+    d = request.get_json(silent=True) or {}
+    try:
+        uid, name = accounts.register(str(d.get("name", "")), str(d.get("password", "")))
+    except ValueError as e:
+        return jsonify(ok=False, error=str(e)), 400
+    return _sign_in(uid, name, d.get("guest"))
+
+
+@app.post("/auth/login")
+def auth_login():
+    d = request.get_json(silent=True) or {}
+    try:
+        uid, name = accounts.login(str(d.get("name", "")), str(d.get("password", "")))
+    except ValueError as e:
+        return jsonify(ok=False, error=str(e)), 401
+    return _sign_in(uid, name, d.get("guest"))
+
+
+@app.post("/auth/logout")
+def auth_logout():
+    session.clear()
+    return jsonify(ok=True)
 
 
 # ---------------- Socket 事件 ----------------
@@ -42,7 +94,8 @@ def index():
 
 @socketio.on("hello")
 def on_hello(data):
-    player = str((data or {}).get("player") or "guest")[:64]
+    # 有登入就用帳號存檔，沒登入用瀏覽器的訪客代號
+    player = session.get("uid") or str((data or {}).get("player") or "guest")[:64]
     players[request.sid] = player
     emit("progress", progress.get(player))
 

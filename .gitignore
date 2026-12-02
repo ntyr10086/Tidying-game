@@ -1,6 +1,7 @@
 __pycache__/
 *.pyc
 data/progress.json
+data/users.json
 data/*.tmp
 .venv/
 venv/
