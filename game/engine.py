@@ -120,13 +120,34 @@ class Game:
     def _next_bin(self):
         return dict(self.pending.pop(0), cur=0) if self.pending else None
 
-    def pick(self, item_id):
-        """玩家拿起某件物品（哪件在最前面由瀏覽器的物理引擎判斷）。回傳事件清單。"""
+    def is_blocked(self, item_id, snap):
+        """被壓住＝有比它晚掉的物品躺在它的頂面上（和前端 isBlocked 同一條規則）。
+        物品只會疊在比它早掉的東西上，所以解答的下一件（還在場上最晚掉的）永遠不會被壓住 → 一定能通關。
+
+        snap 是瀏覽器送來的目前位置 {id: [X, Y, z]}（物理在瀏覽器算，伺服器拿位置來檢查）。
+        """
+        if item_id not in snap:
+            return False
+        r, t = self.size * 0.4, self.size * 0.2
+        x, y, z = snap[item_id]
+        for oid, (ox, oy, oz) in snap.items():
+            if oid == item_id or not self.items[oid]["alive"]:
+                continue
+            if self.items[oid]["drop"] < self.items[item_id]["drop"]:   # 只有「比它晚掉」的才可能壓在它上面
+                continue
+            if abs(oz - (z + t)) <= 2 and (ox - x) ** 2 + (oy - y) ** 2 < (r * 1.6) ** 2:
+                return True
+        return False
+
+    def pick(self, item_id, snap=None):
+        """玩家拿起某件物品。被壓住的不接受。回傳事件清單。"""
         if self.state != "play" or not (0 <= item_id < len(self.items)):
             return []
         it = self.items[item_id]
         if not it["alive"]:
             return []
+        if snap and self.is_blocked(item_id, snap):
+            return [{"t": "blocked", "item": item_id}]
         it["alive"] = False
         events = [{"t": "pick", "item": it["id"]}]
         bi = self._find_bin(it["cat"])

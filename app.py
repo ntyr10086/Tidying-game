@@ -59,7 +59,14 @@ def on_pick(data):
     g = games.get(request.sid)
     if not g:
         return {"events": []}
-    events = g.pick(int(data["id"]))
+    snap = {}
+    for k, v in (data.get("snap") or {}).items():          # 瀏覽器送來的目前位置，用來檢查有沒有被壓住
+        try:
+            if 0 <= int(k) < len(g.items):
+                snap[int(k)] = tuple(float(n) for n in v[:3])
+        except (TypeError, ValueError):
+            pass
+    events = g.pick(int(data["id"]), snap)
     for e in events:
         if e["t"] == "win":
             prog, record = progress.record_win(players.get(request.sid, "guest"), g.idx, g.level["id"], e["seconds"], len(LEVELS))

@@ -1,0 +1,14 @@
+# Render 免費部署設定（Blueprint）
+# Render 讀到這個檔就會自動建立網站，不用手動填指令。
+services:
+  - type: web
+    name: tidying-game
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    # 只能開 1 個 worker：每一局遊戲存在伺服器記憶體裡，多個 worker 會找不到自己的那局。
+    # 用多執行緒（threads）讓很多人同時連線，WebSocket 由 simple-websocket 處理。
+    startCommand: gunicorn -w 1 --threads 100 -b 0.0.0.0:$PORT app:app
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7

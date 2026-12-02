@@ -36,7 +36,7 @@ function tone(f, d = .08, type = 'sine', v = .12, delay = 0) {
   } catch (e) {}
 }
 const SFX = {
-  pick: () => tone(660, .06, 'triangle'), bin: () => tone(880, .09), slot: () => tone(300, .12, 'triangle'),
+  pick: () => tone(660, .06, 'triangle'), nope: () => tone(180, .12, 'square', .05), bin: () => tone(880, .09), slot: () => tone(300, .12, 'triangle'),
   full: () => [660, 880, 1100].forEach((f, i) => tone(f, .12, 'sine', .1, i * .07)),
   win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, .2, 'triangle', .12, i * .11)),
   lose: () => [392, 330, 262].forEach((f, i) => tone(f, .25, 'sawtooth', .06, i * .14)),
@@ -78,6 +78,7 @@ function supportOf(it) {           // 它正下方最高的東西（家具、地
   let h = furnTop(it.X, it.Y), by = null;
   for (const o of G.live) {
     if (o === it || o.z + G.t > it.z + 0.5) continue;               // 只看比它低的
+    if (o.drop > it.drop) continue;                                  // 只會疊在「比它早掉」的東西上 → 保證有解
     const dx = o.X - it.X, dy = o.Y - it.Y;
     if (dx * dx + dy * dy < (G.r * 1.6) ** 2 && o.z + G.t > h) { h = o.z + G.t; by = o; }
   }
@@ -126,6 +127,17 @@ function step(dt) {
 }
 const drawKey = (Y, z) => Math.round(Y + z * 6);      // 越前面、越高的畫在越上面
 
+// 被壓住＝有別的東西「躺在它的頂面上」（高度剛好在它上面一層、而且水平距離夠近）。被壓住的點不到。
+// 伺服器（game/engine.py 的 is_blocked）用一模一樣的規則再檢查一次。
+function isBlocked(it) {
+  for (const o of G.live) {
+    if (o === it || o.drop < it.drop || Math.abs(o.z - (it.z + G.t)) > 2) continue;
+    const dx = o.X - it.X, dy = o.Y - it.Y;
+    if (dx * dx + dy * dy < (G.r * 1.6) ** 2) return true;
+  }
+  return false;
+}
+
 function tick(t) {
   requestAnimationFrame(tick);
   if (!G || !G.live) { lastT = t; return; }
@@ -147,6 +159,8 @@ function tick(t) {
     const gap = Math.max(0, it.z - it.sup), k = Math.max(.35, 1 - gap / 200);
     it.sh.style.transform = `translate(${it.X - G.r * 1.1}px,${it.Y - it.sup - G.r * .62}px) scale(${k})`;
     it.sh.style.zIndex = drawKey(it.Y, it.sup) * 2 + 1;
+    const blocked = G.settled && isBlocked(it);         // 被壓住的變暗，提示「現在拿不到」
+    if (blocked !== it.blocked) { it.blocked = blocked; it.el.classList.toggle('blocked', blocked); }
   }
 }
 requestAnimationFrame(tick);
@@ -255,8 +269,14 @@ area.addEventListener('pointerdown', e => {
   const r = area.getBoundingClientRect();
   const hit = hitTest((e.clientX - r.left) / scaleX, (e.clientY - r.top) / scaleY);
   if (!hit) return;
+  if (isBlocked(hit)) {                                  // 上面有東西壓著：拿不起來，抖一下
+    hit.el.classList.remove('nope'); void hit.el.offsetWidth; hit.el.classList.add('nope'); SFX.nope();
+    return;
+  }
   busy = true;
-  socket.timeout(5000).emit('pick', { id: hit.id }, async (err, res) => {
+  const snap = {};                                       // 目前每件物品的位置，給伺服器檢查「有沒有被壓住」
+  for (const o of G.live) snap[o.id] = [Math.round(o.X * 10) / 10, Math.round(o.Y * 10) / 10, Math.round(o.z * 10) / 10];
+  socket.timeout(5000).emit('pick', { id: hit.id, snap }, async (err, res) => {
     try { if (!err && res && res.events.length) await play(res.events); }
     finally { busy = false; }
   });
@@ -295,6 +315,8 @@ async function play(events) {
         return wait(k * 60).then(() => fly(icon(s.cat, s.v), f, target, slotPx(), 30, 300, 40)).then(() => { b.cur++; SFX.bin(); updateBin(ev.bin, 'bump'); });
       }));
       b.cur = ev.cur; updateBin(ev.bin); renderSlots(); renderInfo(); await wait(160);
+    } else if (ev.t === 'blocked') {                       // 伺服器判定被壓住
+      const it = G.itemsById[ev.item]; if (it) { it.el.classList.remove('nope'); void it.el.offsetWidth; it.el.classList.add('nope'); } SFX.nope();
     } else if (ev.t === 'win' || ev.t === 'lose') {
       renderInfo(); end(ev);
     }
@@ -341,5 +363,5 @@ $('bRe').onclick = () => { if (!busy && G) startLevel(G.idx); };
 const sndLabel = () => $('bSnd').textContent = sound ? '音效開' : '音效關'; sndLabel();
 $('bSnd').onclick = () => { sound = !sound; store.set('sound', sound); sndLabel(); SFX.pick(); };
 new ResizeObserver(() => layout()).observe(area);
-window.__tidy = { get G() { return G; }, get scale() { return [scaleX, scaleY]; }, hitTest: (x, y) => hitTest(x, y) };   // 除錯用
+window.__tidy = { get G() { return G; }, get scale() { return [scaleX, scaleY]; }, hitTest: (x, y) => hitTest(x, y), isBlocked: it => isBlocked(it) };   // 除錯用
 })();
