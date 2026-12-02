@@ -17,11 +17,11 @@ def _load_all():
 
 def get(player):
     p = _load_all().get(player, {})
-    return {"unlocked": p.get("unlocked", 1), "best": p.get("best", {})}
+    return {"unlocked": p.get("unlocked", 1), "best": p.get("best", {}), "stars": p.get("stars", {})}
 
 
-def record_win(player, level_index, level_id, seconds, level_count):
-    """過關：解鎖下一關、更新最佳時間。回傳 (新進度, 是否新紀錄)。"""
+def record_win(player, level_index, level_id, seconds, level_count, stars=0):
+    """過關：解鎖下一關、更新最佳時間和最多星星。回傳 (新進度, 是否新紀錄)。"""
     with _lock:
         data = _load_all()
         p = data.setdefault(player, {"unlocked": 1, "best": {}})
@@ -30,9 +30,11 @@ def record_win(player, level_index, level_id, seconds, level_count):
         is_record = level_id not in best or seconds < best[level_id]
         if is_record:
             best[level_id] = seconds
+        st = p.setdefault("stars", {})
+        st[level_id] = max(st.get(level_id, 0), stars)
         os.makedirs(os.path.dirname(PATH), exist_ok=True)
         tmp = PATH + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
         os.replace(tmp, PATH)
-    return {"unlocked": p["unlocked"], "best": best}, is_record
+    return {"unlocked": p["unlocked"], "best": best, "stars": st}, is_record

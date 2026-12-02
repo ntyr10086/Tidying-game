@@ -13,6 +13,10 @@ app = Flask(__name__)
 app.config["SECRET_KEY"] = "tidy-room-local"
 socketio = SocketIO(app)
 
+# 每類有幾種造型（有像素圖就看圖的張數，沒有就看 emoji 數）。整理時同款要排在一起。
+_sp = sprites.item_sprites(CATEGORIES)
+VARIANTS = {c: len(_sp.get(c) or CATEGORIES[c]["emoji"]) for c in CATEGORIES}
+
 games = {}     # 每個連線（分頁）一局：{socket id: Game}
 players = {}   # {socket id: 玩家代號}（瀏覽器第一次開時自動產生，存在 localStorage）
 
@@ -22,7 +26,7 @@ def index():
     config = {
         "categories": CATEGORIES,
         "rooms": {k: {"name": r["name"], "wall": r["wall"], "floor": r["floor"]} for k, r in ROOMS.items()},
-        "levels": [{"id": lv["id"], "name": lv["name"], "room": lv["room"],
+        "levels": [{"id": lv["id"], "name": lv["name"], "room": lv["room"], "time": lv.get("time", 0),
                     "cats": list(dict.fromkeys(c for c, _ in lv["tasks"])),
                     "total": sum(n for _, n in lv["tasks"])} for lv in LEVELS],
         "sprites": sprites.item_sprites(CATEGORIES),
@@ -33,7 +37,7 @@ def index():
 
 
 # ---------------- Socket 事件 ----------------
-# 前端 → 伺服器：hello、start_level、pick
+# 前端 → 伺服器：hello、start_level、pick、time_up、place（整理階段）
 # 伺服器 → 前端：progress、level；pick 的結果用回呼（ack）直接回傳事件清單
 
 @socketio.on("hello")
@@ -48,7 +52,7 @@ def on_start(data):
     idx = int(data.get("idx", 0))
     unlocked = progress.get(players.get(request.sid, "guest"))["unlocked"]
     idx = max(0, min(idx, unlocked - 1, len(LEVELS) - 1))      # 沒解鎖的關卡不給玩
-    g = Game(idx)
+    g = Game(idx, variants=VARIANTS)
     games[request.sid] = g
     emit("level", g.view())
 
@@ -67,12 +71,37 @@ def on_pick(data):
         except (TypeError, ValueError):
             pass
     events = g.pick(int(data["id"]), snap)
+    _record(g, events)
+    return {"events": events}
+
+
+@socketio.on("time_up")
+def on_time_up(*_):
+    """瀏覽器倒數到 0：伺服器自己算時間，真的到了才判輸。"""
+    g = games.get(request.sid)
+    return {"events": g.check_time() if g else []}
+
+
+@socketio.on("place")
+def on_place(data):
+    """整理階段：把箱子裡的一件放到某個收納位置的某一區。"""
+    g = games.get(request.sid)
+    if not g:
+        return {"events": []}
+    try:
+        events = g.place(int(data["id"]), str(data["home"]), int(data["section"]))
+    except (KeyError, TypeError, ValueError):
+        return {"events": []}
+    _record(g, events)
+    return {"events": events}
+
+
+def _record(g, events):
     for e in events:
         if e["t"] == "win":
-            prog, record = progress.record_win(players.get(request.sid, "guest"), g.idx, g.level["id"], e["seconds"], len(LEVELS))
+            prog, record = progress.record_win(players.get(request.sid, "guest"), g.idx, g.level["id"], e["seconds"], len(LEVELS), e.get("stars", 0))
             e["record"] = record
             e["progress"] = prog
-    return {"events": events}
 
 
 @socketio.on("disconnect")

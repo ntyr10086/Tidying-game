@@ -55,7 +55,7 @@ socket.on('progress', p => {
     if (!store.get('seenRules', false)) showRules();
   }
 });
-socket.on('level', data => { busy = false; buildLevel(data); });
+socket.on('level', data => { busy = false; sel = null; drag = null; $('shelf').classList.remove('tray'); buildLevel(data); });
 
 function startLevel(idx) {
   $('ov').hidden = true;
@@ -177,6 +177,59 @@ function hitTest(px, py) {
   return best;
 }
 
+// ---- 收納位置（牆上的櫃子）：整理階段把東西一件件放回來，同款排在同一區 ----
+// 每個收納位置依「這關有哪些造型、各幾件」切成幾區，每區有一格一格的淡淡剪影，放對了就填滿。
+function buildHomes(items) {
+  const W = G.world.w, H = G.world.h;
+  G.homeList = [];
+  const count = {};                                      // count[類別][造型] = 件數
+  for (const it of items) { (count[it.cat] = count[it.cat] || {}); count[it.cat][it.k] = (count[it.cat][it.k] || 0) + 1; }
+  for (const h of G.homes) {
+    const c = count[h.cat]; if (!c) continue;
+    const X0 = h.x / 100 * W, Y0 = h.y / 100 * H, ww = h.w / 100 * W, hh = h.h / 100 * H;
+    const keys = Object.keys(c).map(Number).sort((a, b) => a - b), STEP = .55, GAP = .35;
+    let rows = 1, cols, units, cell = 0;                 // 試 1～最多層，挑物品能畫最大的那種
+    for (let r = 1; r <= h.rows; r++) {
+      const cs = keys.map(k => Math.ceil(c[k] / r));
+      const u = cs.reduce((a, n) => a + 1 + (n - 1) * STEP, 0) + (keys.length - 1) * GAP + .2;
+      const cl = Math.min(hh / r * .92, ww / u);
+      if (cl > cell * 1.03) { rows = r; cols = cs; units = u; cell = cl; }
+    }
+    for (let r = 0; r < rows; r++) {                     // 每一層的木板（掛勾是在上面的橫桿、籃子是編織邊）
+      const el = document.createElement('div'); el.className = 'board k-' + h.kind;
+      const y = h.kind === 'hooks' ? Y0 + r * hh / rows : Y0 + (r + 1) * hh / rows;
+      el.style.cssText = `width:${ww}px;transform:translate(${X0}px,${y - (h.kind === 'basket' ? 5 : 2)}px);--bc:${h.color};z-index:${(h.kind === "basket" ? 45 : 5) + r * 50}`;
+      field.appendChild(el);
+    }
+    const home = { cat: h.cat, X0, Y0, ww, hh, cell, secs: [] };
+    let x = X0 + (ww - (units - .2) * cell) / 2;
+    keys.forEach((k, si) => {
+      const sec = { k, cells: [], x0: x, x1: x + cell * (1 + (cols[si] - 1) * STEP), filled: 0 };
+      for (let i = 0; i < c[k]; i++) {
+        const r = Math.floor(i / cols[si]), col = i % cols[si];
+        const cx = x + col * cell * STEP, cy = h.kind === 'hooks' ? Y0 + r * hh / rows + 2 : Y0 + (r + 1) * hh / rows - cell - 1;   // 站在木板上（包包掛在橫桿下）
+        const el = document.createElement('div'); el.className = 'hc ghost';
+        el.style.cssText = `width:${cell}px;height:${cell}px;font-size:${cell * .86}px;transform:translate(${cx}px,${cy}px);z-index:${10 + r * 50 + col}`;
+        el.innerHTML = icon(h.cat, k);
+        field.appendChild(el); sec.cells.push({ el, cx, cy, size: cell });
+      }
+      x = sec.x1 + GAP * cell;
+      home.secs.push(sec);
+    });
+    G.homeList.push(home);
+  }
+}
+// 點到哪個收納位置的哪一區（世界座標）
+function homeAt(px, py) {
+  for (const h of G.homeList) {
+    if (px < h.X0 || px > h.X0 + h.ww || py < h.Y0 - 4 || py > h.Y0 + h.hh + 4) continue;
+    let best = h.secs[0], bd = 1e9;
+    for (const s of h.secs) { const d = px < s.x0 ? s.x0 - px : px > s.x1 ? px - s.x1 : 0; if (d < bd) { bd = d; best = s; } }
+    return { home: h, sec: best };
+  }
+  return null;
+}
+
 // ---- 畫關卡 ----
 function buildLevel(d) {
   const W = d.world.w, H = Math.max(420, Math.min(900, Math.round(W * area.clientHeight / Math.max(1, area.clientWidth))));
@@ -207,6 +260,9 @@ function buildLevel(d) {
     G.itemsById[it.id] = { ...it, el, sh };
   });
   G.dropQueue = d.items.slice().sort((a, b) => a.drop - b.drop).map(it => G.itemsById[it.id]);
+  buildHomes(d.items);
+  G.t0 = performance.now(); G.askedTime = false; G.mistakes = 0;
+  $('toast').hidden = true;
   G.slot = d.slot.map(s => ({ ...s, sEl: null }));
   $('slots').innerHTML = ''; $('slots').style.setProperty('--cap', CAP);
   for (let i = 0; i < CAP; i++) { const c = document.createElement('div'); c.className = 'cell'; $('slots').appendChild(c); }
@@ -243,10 +299,32 @@ function renderSlots(show) {
   });
   $('shelf').classList.toggle('warn', CAP - G.slot.length <= 2);
 }
+function timeLeft() { return G.limit ? G.limit + G.grace - (performance.now() - G.t0) / 1000 : null; }
 function renderInfo() {
-  $('left').textContent = `剩 ${G.left} 件 · 暫存 ${G.slot.length}/${CAP}`;
-  $('pend').textContent = G.pending.length ? `後面還有 ${G.pending.length} 箱：${G.pending.slice(0, 3).map(c => CATS[c].name).join('、')}${G.pending.length > 3 ? '…' : ''}` : '最後的箱子了';
+  if (G.state === 'tidy') {
+    const n = G.boxes.reduce((a, b) => a + b.items.length, 0);
+    $('left').textContent = `整理中 · 剩 ${n} 件 · 放錯 ${G.mistakes}`;
+    $('left').classList.remove('hurry');
+    $('pend').textContent = G.boxes.length > 1 ? `還有 ${G.boxes.length - 1} 箱要拆` : G.boxes.length ? '最後一箱了' : '';
+    return;
+  }
+  const tl = timeLeft();
+  $('left').textContent = `剩 ${G.left} 件 · 暫存 ${G.slot.length}/${CAP}` + (tl != null && G.state === 'play' ? ` · ⏱ ${fmt(Math.max(0, Math.ceil(Math.min(tl, G.limit))))}` : '');
+  $('left').classList.toggle('hurry', tl != null && tl < 20 && G.state === 'play');
+  $('pend').textContent = G.pending.length ? `下一箱：${CATS[G.pending[0]].name}（後面還有 ${G.pending.length} 箱）` : '最後的箱子了';
 }
+// 倒數計時：時間到了問伺服器（伺服器自己算時間，真的到了才判輸）
+setInterval(() => {
+  if (!G || G.state !== 'play') return;
+  renderInfo();
+  if (timeLeft() <= 0 && !busy && !G.askedTime) {
+    G.askedTime = true; busy = true;
+    socket.timeout(5000).emit('time_up', {}, async (err, res) => {
+      try { if (!err && res && res.events.length) await play(res.events); else G.askedTime = false; }
+      finally { busy = false; }
+    });
+  }
+}, 250);
 
 // ---- 動畫 ----
 const center = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
@@ -265,6 +343,7 @@ const binTarget = i => { const b = $('bins').children[i]; return center(b.queryS
 // ---- 點擊：找出點到「最上面」的那件，把它的編號送給伺服器 ----
 area.addEventListener('pointerdown', e => {
   e.preventDefault();
+  if (G && G.state === 'tidy') { tidyTap(e.clientX, e.clientY); return; }
   if (busy || !G || G.state !== 'play' || !G.settled) return;
   const r = area.getBoundingClientRect();
   const hit = hitTest((e.clientX - r.left) / scaleX, (e.clientY - r.top) / scaleY);
@@ -317,8 +396,109 @@ async function play(events) {
       b.cur = ev.cur; updateBin(ev.bin); renderSlots(); renderInfo(); await wait(160);
     } else if (ev.t === 'blocked') {                       // 伺服器判定被壓住
       const it = G.itemsById[ev.item]; if (it) { it.el.classList.remove('nope'); void it.el.offsetWidth; it.el.classList.add('nope'); } SFX.nope();
+    } else if (ev.t === 'tidy') {
+      startTidy(ev.boxes);
     } else if (ev.t === 'win' || ev.t === 'lose') {
       renderInfo(); end(ev);
+    }
+  }
+}
+
+// ---- 整理階段：房間清空後，從箱子拿出來，親手擺回櫃子 ----
+let sel = null, drag = null;
+function toast(html, ms = 2600) {
+  const t = $('toast'); t.innerHTML = html; t.hidden = false;
+  clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, ms);
+}
+function startTidy(boxes) {
+  G.state = 'tidy'; G.boxes = boxes;
+  $('shelf').classList.remove('warn'); $('shelf').classList.add('tray');
+  toast('<b>房間清空了！</b>現在把箱子裡的東西擺回牆上的櫃子：點下面的東西，再點它的位置。同款要放同一區。', 4500);
+  openBox();
+}
+function openBox() {
+  const box = $('slots'); box.innerHTML = '';
+  const b = G.boxes[0]; if (!b) return;
+  const n = Math.max(CAP, b.items.length);
+  box.style.setProperty('--cap', n);
+  for (let i = 0; i < n; i++) { const c = document.createElement('div'); c.className = 'cell'; box.appendChild(c); }
+  b.items.forEach(it => {
+    const d = document.createElement('div'); d.className = 'sitem titem'; d.innerHTML = icon(it.cat, it.v);
+    d.addEventListener('pointerdown', e => { e.preventDefault(); select(it); drag = { it, x: e.clientX, y: e.clientY, el: null }; });
+    it.sEl = d; box.appendChild(d);
+  });
+  box.style.setProperty('--ss', Math.round(box.clientWidth / n * .66) + 'px');
+  G.trayN = n; packTray();
+  tidyBins(); renderInfo();
+  select(b.items[0]);
+}
+function packTray() {                                     // 箱子裡剩下的東西靠左排好
+  const n = G.trayN;
+  (G.boxes[0] ? G.boxes[0].items : []).forEach((it, i) => {
+    it.sEl.style.left = `calc((100% - ${(n - 1) * 4}px) / ${n} * ${i} + ${i * 4}px)`;
+    it.sEl.style.width = `calc((100% - ${(n - 1) * 4}px) / ${n})`;
+  });
+}
+function tidyBins() {
+  const b0 = G.boxes[0], b1 = G.boxes[1], el = $('bins').children;
+  const card = (b, label) => b ? `<div class="ico">${icon(b.cat)}</div><div class="lab" style="--c:${CATS[b.cat].color}"><div class="nm">${label}</div><div class="ct">${CATS[b.cat].name}<span> ${b.items.length} 件</span></div></div>`
+                              : `<div class="lab"><div class="nm">${label}</div><div class="ct">—</div></div>`;
+  el[0].innerHTML = card(b0, '拆箱中'); el[0].classList.toggle('closed', !b0);
+  if (el[1]) { el[1].innerHTML = card(b1, '下一箱'); el[1].classList.toggle('closed', !b1); }
+}
+function select(it) {
+  if (sel && sel.sEl) sel.sEl.classList.remove('sel');
+  sel = it || null; if (sel && sel.sEl) sel.sEl.classList.add('sel');
+}
+document.addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (!drag.el && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 10) {
+    drag.el = document.createElement('div'); drag.el.className = 'fly drag'; drag.el.innerHTML = icon(drag.it.cat, drag.it.v);
+    drag.el.style.fontSize = slotPx() * 1.2 + 'px'; fx.appendChild(drag.el);
+  }
+  if (drag.el) drag.el.style.transform = `translate(${e.clientX}px,${e.clientY}px) translate(-50%,-60%)`;
+});
+document.addEventListener('pointerup', e => {
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (d.el) { d.el.remove(); const r = area.getBoundingClientRect(); if (e.clientY > r.top && e.clientY < r.bottom) tidyTap(e.clientX, e.clientY); }
+});
+function tidyTap(cx, cy) {
+  if (busy || !sel) return;
+  const r = area.getBoundingClientRect();
+  const hit = homeAt((cx - r.left) / scaleX, (cy - r.top) / scaleY);
+  if (!hit) { toast('放到牆上的櫃子裡喔', 1400); return; }
+  const it = sel; busy = true;
+  socket.timeout(5000).emit('place', { id: it.id, home: hit.home.cat, section: hit.sec.k }, async (err, res) => {
+    try { if (!err && res) await playTidy(res.events, it, hit); }
+    finally { busy = false; }
+  });
+}
+async function playTidy(events, it, hit) {
+  for (const ev of events) {
+    if (ev.t === 'placed') {
+      const cell = hit.sec.cells[hit.sec.filled++];
+      const r = area.getBoundingClientRect();
+      const to = { x: r.left + (cell.cx + cell.size / 2) * scaleX, y: r.top + (cell.cy + cell.size / 2) * scaleY };
+      const from = center(it.sEl); it.sEl.remove();
+      const b = G.boxes[0]; b.items = b.items.filter(o => o.id !== it.id); sel = null;
+      tidyBins(); renderInfo(); packTray();
+      if (b.items.length) select(b.items[0]);
+      await fly(icon(it.cat, it.v), from, to, slotPx(), cell.size * scaleX * .9, 280, 40);
+      cell.el.classList.remove('ghost'); cell.el.classList.add('put'); SFX.bin();
+      if (hit.sec.filled === hit.sec.cells.length) { SFX.full(); hit.sec.cells.forEach(c => c.el.classList.add('done')); }
+    } else if (ev.t === 'misplace') {
+      G.mistakes = ev.mistakes; SFX.nope(); renderInfo();
+      const cells = ev.wrong === 'home' ? hit.home.secs.flatMap(s => s.cells) : hit.sec.cells;
+      cells.forEach(c => { c.el.classList.remove('bad'); void c.el.offsetWidth; c.el.classList.add('bad'); });
+      if (it.sEl) { it.sEl.classList.remove('nope'); void it.sEl.offsetWidth; it.sEl.classList.add('nope'); }
+      toast(ev.wrong === 'home' ? `${CATS[it.cat].name}不是放這裡的` : '這區是別的款式，同款要放一起', 1500);
+    } else if (ev.t === 'box_next') {
+      G.boxes = ev.boxes; await wait(250);
+      if (G.boxes.length) { SFX.full(); openBox(); }
+      else { $('slots').innerHTML = ''; tidyBins(); renderInfo(); }
+    } else if (ev.t === 'win') {
+      G.boxes = []; renderInfo(); await wait(1200); end(ev);
     }
   }
 }
@@ -329,9 +509,13 @@ function end(ev) {
   G.state = win ? 'won' : 'lost';
   if (win) { SFX.win(); prog = ev.progress; } else SFX.lose();
   const next = win && G.idx < C.levels.length - 1;
+  $('toast').hidden = true;
+  const st = n => '<div class="stars">' + '★'.repeat(n) + '<i>' + '★'.repeat(3 - n) + '</i></div>';
   showCard(win
-    ? `<h2>房間收好了！</h2><p>${G.name}，用時 ${fmt(ev.seconds)}${ev.record ? '，新紀錄' : ''}。</p>`
-    : `<h2>暫存槽滿了</h2><p>七格都塞滿，沒地方放了。換個順序再試一次：先找箱子要的東西，同類的盡量一起收。</p>`,
+    ? `<h2>房間整理好了！</h2>${st(ev.stars)}<p>${G.name}，用時 ${fmt(ev.seconds)}${ev.record ? '，新紀錄' : ''}，擺放時放錯 ${ev.mistakes} 次。${ev.stars < 3 ? '一次都不放錯就有三顆星。' : ''}</p>`
+    : ev.why === 'time'
+    ? `<h2>時間到了</h2><p>沒在時間內清空房間。先找箱子要的東西，眼睛先掃最上面那層。</p>`
+    : `<h2>暫存架滿了</h2><p>${CAP} 格都塞滿，沒地方放了。先找箱子要的東西，用不到的別亂拿。</p>`,
     [next ? ['下一關', () => startLevel(G.idx + 1), 1] : null, [win ? '再玩一次' : '重來', () => startLevel(G.idx), !next], ['選關卡', showMenu, 0]].filter(Boolean));
 }
 function showCard(html, buttons) {
@@ -346,15 +530,15 @@ function showCard(html, buttons) {
 function showMenu() {
   const c = $('card');
   c.innerHTML = '<h2>整理出租屋</h2><p>把房間裡的東西收進上面的箱子。</p>' + C.levels.map((lv, i) => {
-    const lock = i >= prog.unlocked, pb = prog.best[lv.id];
+    const lock = i >= prog.unlocked, pb = prog.best[lv.id], ps = (prog.stars || {})[lv.id] || 0;
     const em = lv.cats.slice(0, 4).map(k => CATS[k].emoji[0]).join('');
-    return `<button class="lv" data-i="${i}" ${lock ? 'disabled' : ''}><span class="em">${em}</span><span><b>${lv.name}</b><small>${lv.cats.length} 類 · ${lv.total} 件</small></span><span class="st">${lock ? '未解鎖' : pb ? `最佳 ${fmt(pb)}` : '可玩'}</span></button>`;
+    return `<button class="lv" data-i="${i}" ${lock ? 'disabled' : ''}><span class="em">${em}</span><span><b>${lv.name}</b><small>${lv.cats.length} 類 · ${lv.total} 件 · 限時 ${fmt(lv.time)}</small></span><span class="st">${lock ? '未解鎖' : pb ? `${'★'.repeat(ps)}<br>最佳 ${fmt(pb)}` : '可玩'}</span></button>`;
   }).join('') + '<p class="note">進度存在執行 app.py 的電腦裡（data/progress.json）。</p>';
   c.querySelectorAll('.lv').forEach(b => b.onclick = () => startLevel(+b.dataset.i));
   $('ov').hidden = false;
 }
 function showRules() {
-  showCard(`<h2>怎麼玩</h2><ol class="rules"><li>點房間裡的物品，只拿得到最上面那件。</li><li>符合上方箱子類別的會飛進箱子；不符合的放上暫存架。</li><li>箱子裝滿就換下一箱，暫存架上同類的會自己飛進去。</li><li>暫存架 7 格全滿就輸，房間清空就過關。</li></ol><p>每關的數量都剛好，一定解得開。</p>`,
+  showCard(`<h2>怎麼玩</h2><ol class="rules"><li>點房間裡的物品，只拿得到最上面那件（被壓住的會變暗）。</li><li>符合上方箱子類別的會飛進箱子；不符合的放上暫存架。</li><li>箱子裝滿就換下一箱，暫存架上同類的會自己飛進去。</li><li>暫存架 ${CAP} 格全滿、或時間到就輸。</li><li>房間清空後要整理：把箱子裡的東西一件件放回牆上的櫃子，同款放同一區。放錯會扣星星。</li></ol><p>每關都一定解得開，但要動作快、別亂拿。</p>`,
     [['開始整理', () => store.set('seenRules', true), 1]]);
 }
 
@@ -363,5 +547,5 @@ $('bRe').onclick = () => { if (!busy && G) startLevel(G.idx); };
 const sndLabel = () => $('bSnd').textContent = sound ? '音效開' : '音效關'; sndLabel();
 $('bSnd').onclick = () => { sound = !sound; store.set('sound', sound); sndLabel(); SFX.pick(); };
 new ResizeObserver(() => layout()).observe(area);
-window.__tidy = { get G() { return G; }, get scale() { return [scaleX, scaleY]; }, hitTest: (x, y) => hitTest(x, y), isBlocked: it => isBlocked(it) };   // 除錯用
+window.__tidy = { get G() { return G; }, get scale() { return [scaleX, scaleY]; }, get busy() { return busy; }, hitTest: (x, y) => hitTest(x, y), isBlocked: it => isBlocked(it) };   // 除錯用
 })();
