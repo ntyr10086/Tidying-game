@@ -545,7 +545,7 @@ function openCab(ci) {
   doors.innerHTML = c.kind === 'drawer' ? '<i class="dw"></i>' : c.kind === 'chest' ? '<i class="lid"></i>' : c.kind === 'fridge' ? '<i class="door one"></i>' : '<i class="door l"></i><i class="door r"></i>';
   frame.appendChild(doors);
   const ct = document.createElement('div'); ct.className = 'ctray';
-  ct.innerHTML = '<span>要收的東西（先點一件，再點層板）</span><div class="list"></div>';
+  ct.innerHTML = '<span>要收的東西（先點一件，再點亮起來的層板；長按層板上的東西可以拿下來）</span><div class="list"></div>';
   root.append(grab, head, frame, ct);
   cab = { ci, c, hu, ov, W, inner, root, tray: ct.querySelector('.list') };
   for (let s = 0; s < c.S; s++) layShelf(s);
@@ -627,10 +627,20 @@ document.addEventListener('pointerup', e => {
   const d = drag; drag = null;
   if (d.el) { d.el.remove(); tidyTap(e.clientX, e.clientY, true); }
 });
-$('cab').addEventListener('pointerdown', e => {            // 面板裡：點層板放進去、點層板上的東西拿下來
+// 面板裡：點層板放進去；長按層板上的東西＝拿下來重排
+let hold = null;
+$('cab').addEventListener('pointerdown', e => {
   if (e.target.closest('button')) return;
-  e.preventDefault(); tidyTap(e.clientX, e.clientY);
+  e.preventDefault();
+  const pc = e.target.closest('.itm');
+  if (!pc) { tidyTap(e.clientX, e.clientY); return; }
+  hold = { x: e.clientX, y: e.clientY, id: +pc.dataset.id, t: setTimeout(() => { hold = null; if (!busy) liftItem(+pc.dataset.id); }, T(450)) };
 });
+document.addEventListener('pointerup', () => {
+  if (!hold) return;
+  const h = hold; hold = null; clearTimeout(h.t); tidyTap(h.x, h.y);
+});
+document.addEventListener('pointercancel', () => { if (hold) { clearTimeout(hold.t); hold = null; } });
 
 function tidyTap(cx, cy, dropped) {
   if (busy || !G || G.state !== 'tidy') return;
@@ -638,9 +648,9 @@ function tidyTap(cx, cy, dropped) {
   if (!el || el.closest('button')) return;
   if (el.closest('#cab')) {
     if (!cab) return;
-    const pc = el.closest('.itm');
-    if (pc) return liftItem(+pc.dataset.id);
-    const row = el.closest('.srow');
+    const pc = el.closest('.itm'), row = el.closest('.srow');
+    // 點到層板上的東西：有選東西、而且這層放得下 → 放進去（插在點的位置）；不然就拿下來
+    if (pc && !(sel && row && row.classList.contains('fits'))) return liftItem(+pc.dataset.id);
     if (row) {
       const s = +row.dataset.s;
       let idx = 0;                                          // 插在點的位置：數一數左邊有幾件

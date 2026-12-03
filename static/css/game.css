@@ -303,3 +303,10 @@ body{font-family:"Noto Sans TC",ui-rounded,"PingFang TC","Microsoft JhengHei",sy
 .cell,.sitem{max-height:none}
 .shelf{width:min(394px,calc(100% - 24px))}
 .shelf.tray{width:min(536px,calc(100% - 24px))}
+/* 明亮一點：不再蓋灰色 */
+.area.dim #world{filter:none}
+#field .it.blocked>div:last-child{filter:brightness(.88) saturate(.85)}
+.cabin{background:#ffffff66;box-shadow:inset 0 6px 10px #00000022,inset 0 0 0 3px #00000014}
+.srow{background:linear-gradient(#00000014,#0000 40%),linear-gradient(90deg,#0000 calc(100% - var(--free,0px)),#ffffff30 0),#ffffff70}
+.itm img.px{filter:drop-shadow(1px 0 0 #0002)}
+.itm::after{background:#0002}

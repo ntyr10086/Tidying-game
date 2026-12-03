@@ -20,10 +20,10 @@ ROOMS = [("bed", "Bedroom/Background/bg_bedroom_dreamy.png"),
          ("bath", "Bathroom/Background/bg_bathroom_dreamy.png")]
 # (素材, 左邊 x%, 底部 y%, 高度%, 掛牆?, 只畫在白牆上?) —— 只畫在白牆上＝前面的桌椅、檯燈會擋住它，看起來在後面
 PLACE = {
-    "bed": [("wardrobe", 43.5, 51, 38, False, False), ("basket_bench", 1.5, 99, 14, False, False)],
-    "kitchen": [("dish_cabinet", 15.5, 47, 21, True, True)],
-    "study": [("filecab", 28.8, 77.5, 22, False, False)],
-    "bath": [("double_locker", 48.3, 72, 23, False, False), ("glass_cabinet", 2.5, 37, 18, True, False)],
+    "bed": [("wardrobe", 43.5, 51, 38, False, False), ("basket_bench", 1, 99, 20, False, False)],
+    "kitchen": [("dish_cabinet", 15, 46, 23, True, False)],
+    "study": [("filecab", 27.5, 80, 28, False, False)],
+    "bath": [("double_locker", 47.5, 75, 30, False, False), ("glass_cabinet", 1.5, 35, 22, True, False)],
 }
 
 
@@ -52,13 +52,23 @@ def place(bg, name, x, bottom, h, wall, behind):
     return Image.alpha_composite(bg, layer)
 
 
+def vivid(im, dark=1.22, sat=1.3):
+    """白的維持白，其他顏色往深拉（線條和家具更清楚），再加一點飽和度。"""
+    from PIL import ImageEnhance
+    a = np.asarray(im).astype(float)
+    a = 255 - (255 - a) * dark
+    im = Image.fromarray(a.clip(0, 255).astype(np.uint8), "RGB")
+    return ImageEnhance.Color(im).enhance(sat)
+
+
 if __name__ == "__main__":
     src = sys.argv[1] if len(sys.argv) > 1 else "Assets/Sprites/Rooms"
     for key, path in ROOMS:
         bg = Image.open(os.path.join(src, path)).convert("RGBA")
         for p in PLACE.get(key, []):
             bg = place(bg, *p)
-        bg.convert("RGB").save(os.path.join(OUT, key + ".webp"), quality=90)
+        bg = vivid(bg.convert("RGB"))                       # 整張一起調：原圖偏灰白，線條加深、顏色飽和一點，櫃子也跟著同一個色調
+        bg.save(os.path.join(OUT, key + ".webp"), quality=92)
         print("已產生", key + ".webp", [p[0] for p in PLACE.get(key, [])])
     for key, items in PLACE.items():                        # 印出 storage 框（貼到 levels.py）
         for p in items:

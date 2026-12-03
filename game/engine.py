@@ -273,6 +273,9 @@ class Game:
                 if len(plan) == len(ids):
                     break
                 L += 1
+            # 再留一點空間：不管玩家照什麼順序放，最後一件都一定塞得進某一層
+            # （每層都放不下 x ⇒ 每層已用 > L − size(x) ≥ 平均 ⇒ 總量超過全部，不可能）
+            L = max(L, -(-total // S) + self.isize(ids[0]) - 1)
             ci = len(store)
             for i, k in plan.items():
                 self.plan[i] = (ci, k)
