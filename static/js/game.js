@@ -126,7 +126,7 @@ function step(dt) {
       it.vx *= 0.9; it.vy *= 0.9;
     }
     it.X = Math.min(W - r, Math.max(r, it.X));
-    it.Y = Math.min(H - r * 0.5, Math.max(wallY + r * 0.5, it.Y));
+    it.Y = Math.min(G.zones ? H * .95 : H - r * 0.5, Math.max(wallY + r * 0.5, it.Y));   // 有 zones 的房間：底下留一點，不要被畫面下緣切到
     if (G.zones) inZone(it, W, H);
   }
   if (!G.settled) {                                    // 開場掉落時：同一高度太近的互相推開，避免整件疊在同一點
@@ -293,8 +293,8 @@ function renderSlots(show) {
   const box = $('slots');
   G.slot.forEach((it, i) => {
     if (!it.sEl) { it.sEl = document.createElement('div'); it.sEl.className = 'sitem' + (show ? '' : ' hide'); it.sEl.innerHTML = icon(it.cat, it.v); box.appendChild(it.sEl); }
-    it.sEl.style.left = `calc((100% - ${(CAP - 1) * 4}px) / ${CAP} * ${i} + ${i * 4}px)`;
-    it.sEl.style.width = `calc((100% - ${(CAP - 1) * 4}px) / ${CAP})`;
+    it.sEl.style.left = `calc((100% - ${(CAP - 1) * 6}px) / ${CAP} * ${i} + ${i * 6}px)`;
+    it.sEl.style.width = `calc((100% - ${(CAP - 1) * 6}px) / ${CAP})`;
   });
   $('shelf').classList.toggle('warn', CAP - G.slot.length <= 2);
 }
