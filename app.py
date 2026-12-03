@@ -82,6 +82,23 @@ def auth_login():
     return _sign_in(uid, name, d.get("guest"))
 
 
+@app.get("/dbcheck")
+def dbcheck():
+    """打開 網址/dbcheck 看 MongoDB 有沒有連上、連不上的原因（不會顯示密碼）。"""
+    st = progress.status()
+    if not st["configured"]:
+        msg = "還沒設定 MONGODB_URI（Render → Environment）。現在存檔放在伺服器檔案裡。"
+    elif st["connected"]:
+        msg = "已連上 MongoDB ✓ 帳號和進度都存在雲端。"
+    else:
+        msg = "連不上 MongoDB ✗ 原因：" + st["hint"] + "。修好後等 1 分鐘重新整理這頁就會再試，不用重新部署。"
+    rows = "".join(f"<tr><th>{k}</th><td>{str(v).replace('<', '&lt;')}</td></tr>" for k, v in st.items())
+    return (f"<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
+            f"<title>資料庫狀態</title><body style='font:16px/1.6 sans-serif;padding:16px;max-width:640px'>"
+            f"<h2>資料庫狀態</h2><p>{msg}</p><table border=1 cellpadding=6 style='border-collapse:collapse;font-size:14px'>{rows}</table>"
+            f"<p><a href='/'>回遊戲</a></p></body>")
+
+
 @app.post("/auth/logout")
 def auth_logout():
     session.clear()
@@ -137,12 +154,13 @@ def on_time_up(*_):
 
 @socketio.on("place")
 def on_place(data):
-    """整理階段：把托盤上的一件塞進收納家具（第 c 個、第 shelf 層、左上角 col,row、rot 轉向）。"""
+    """整理階段：把托盤上的一件放到收納家具（第 c 個）的第 shelf 層，插在第 index 件前面。"""
     g = games.get(request.sid)
     if not g:
         return {"events": []}
     try:
-        events = g.place(int(data["id"]), int(data["c"]), int(data["shelf"]), int(data["col"]), int(data["row"]), bool(data.get("rot")))
+        idx = data.get("index")
+        events = g.place(int(data["id"]), int(data["c"]), int(data["shelf"]), None if idx is None else int(idx))
     except (KeyError, TypeError, ValueError):
         return {"events": []}
     _record(g, events)

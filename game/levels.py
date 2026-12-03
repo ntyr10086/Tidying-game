@@ -8,19 +8,35 @@
 #   color  ：箱子標籤的顏色
 #   emoji  ：沒有像素圖時用的替代圖（static/sprites/<類別代號>/ 放了 PNG 就會改用圖片）
 CATEGORIES = {
-    "book":    {"name": "書本",   "color": "#d9822b", "emoji": ["📕", "📗", "📘", "📙"]},
-    "plush":   {"name": "玩偶",   "color": "#e5739a", "emoji": ["🧸", "🐻", "🐰", "🐱"]},
-    "bag":     {"name": "包包",   "color": "#8a6fd1", "emoji": ["👜", "🎒", "👝", "💼"]},
-    "toy":     {"name": "玩具",   "color": "#e2504c", "emoji": ["🎲", "🪀", "🪁", "🧩"]},
-    "fruit":   {"name": "水果",   "color": "#f07b2b", "emoji": ["🍎", "🍌", "🍇", "🍊", "🍓"]},
-    "bread":   {"name": "麵包",   "color": "#e0a526", "emoji": ["🍞", "🥐", "🥖", "🥯"]},
-    "drink":   {"name": "飲料",   "color": "#2f86c9", "emoji": ["🧃", "🧋", "🥤", "🍶"]},
-    "dessert": {"name": "甜點",   "color": "#d8669e", "emoji": ["🍰", "🧁", "🍮", "🍩"]},
-    "dairy":   {"name": "蛋奶",   "color": "#c9a227", "emoji": ["🥚", "🧀", "🧈", "🥛"]},
-    "snack":   {"name": "零食",   "color": "#c98a3f", "emoji": ["🍪", "🍫", "🍬", "🍿"]},
-    "gadget":  {"name": "3C",     "color": "#4a5aa8", "emoji": ["🎮", "🎧", "📱", "🔋"]},
-    "cushion": {"name": "抱枕",   "color": "#5f9e8f", "emoji": ["🛋️", "🛏️"]},
-    "plant":   {"name": "植物",   "color": "#3e9a5a", "emoji": ["🪴", "🌵", "🌷", "🌻"]},
+    # 臥室
+    "tops":      {"name": "上衣外套", "color": "#e5739a", "emoji": ["👕", "🧥", "👚"]},
+    "bottoms":   {"name": "褲裙洋裝", "color": "#8a6fd1", "emoji": ["👖", "👗", "🩳"]},
+    "shoes":     {"name": "鞋襪",     "color": "#c98a3f", "emoji": ["👢", "🧦", "🩴"]},
+    "accessory": {"name": "配件",     "color": "#d8669e", "emoji": ["🧣", "👒", "🕶️"]},
+    "personal":  {"name": "個人小物", "color": "#5f9e8f", "emoji": ["⏰", "🧸", "📚"]},
+    # 廚房
+    "cookware":  {"name": "鍋具",     "color": "#e0a526", "emoji": ["🍳", "🍲"]},
+    "dishes":    {"name": "碗盤餐具", "color": "#2f86c9", "emoji": ["🍽️", "🥣", "🥢"]},
+    "drink":     {"name": "飲料",     "color": "#4ab0c9", "emoji": ["🧋", "🧃", "🥤"]},
+    "condiment": {"name": "調味料",   "color": "#c9a227", "emoji": ["🧂", "🍯", "🫙"]},
+    "fridge":    {"name": "冷藏食品", "color": "#7fa8d8", "emoji": ["🧈", "🧀", "🥚", "🥛"]},
+    "produce":   {"name": "蔬果",     "color": "#3e9a5a", "emoji": ["🍎", "🥕", "🥦", "🍅"]},
+    "serveware": {"name": "餐桌器皿", "color": "#b07ab8", "emoji": ["🫖", "🥛"]},
+    "utensil":   {"name": "廚房工具", "color": "#e2504c", "emoji": ["🥄", "🧤", "🔪"]},
+    # 客廳、書房
+    "book":       {"name": "書本閱讀", "color": "#d9822b", "emoji": ["📕", "📒", "📚", "🗒️"]},
+    "toy":        {"name": "小物",     "color": "#e2504c", "emoji": ["⏰", "⏰", "🎧", "🌏", "⏰", "🎧"]},
+    "snack":      {"name": "杯碗",     "color": "#c98a3f", "emoji": ["☕", "🥣", "☕", "🍵", "🍴"]},
+    "gadget":     {"name": "3C",       "color": "#4a5aa8", "emoji": ["💻", "📱", "🔊", "🧮", "🧮"]},
+    "cushion":    {"name": "抱枕毯子", "color": "#5f9e8f", "emoji": ["🛏️", "🛋️", "🧺", "🧺"]},
+    "plant":      {"name": "植物",     "color": "#3e9a5a", "emoji": ["🪴", "🌿", "🪴", "🌱"]},
+    "stationery": {"name": "文具",     "color": "#e07a8a", "emoji": ["🖊️", "📎", "🗒️", "✏️"]},
+    "decor":      {"name": "擺飾",     "color": "#b07ab8", "emoji": ["📷", "🪴", "⏳", "🖼️"]},
+    "tech":       {"name": "3C用品",   "color": "#4a5aa8", "emoji": ["🖱️", "🎧", "📱", "💾"]},
+    # 浴室
+    "bathcare":   {"name": "沐浴用品", "color": "#4ab0c9", "emoji": ["🧴", "🧼", "🦆", "🛁"]},
+    "oral":       {"name": "口腔清潔", "color": "#7fa8d8", "emoji": ["🪥", "🦷"]},
+    "towel":      {"name": "毛巾浴巾", "color": "#e5739a", "emoji": ["🧺", "👘"]},
 }
 
 # 房間（斜俯視的偽 3D）：上面一段是後牆，下面是地板平面。
@@ -43,27 +59,46 @@ def _s(cat, kind, x, y, w, h, color, name):
 
 
 ROOMS = {
+    # 臥室、廚房、書房、浴室：背景是素材包的房間圖，原圖 1:1 放在上面（tools/make_bg_from_assets.py 產生 static/rooms/*.webp），
+    # 下面延伸地板。收納家具的框對準圖上的家具；臥室、浴室下方的收納箱是另外畫上去的。
     "bed": {
-        "name": "臥室", "wall": "#fde3e8", "floor": "#e5b98d", "wall_y": 38,
-        "furniture": [_f("床", 2, 40, 46, 28, 5, "#a9d4ff", "#7fb0e6")],
-        "rug": {"x": 8, "y": 74, "w": 50, "h": 20, "color": "#c7e8b0"},
+        "name": "臥室", "wall": "#e6dcf5", "floor": "#e9d6cc", "wall_y": 50, "furniture": [],
         "storage": [
-            _s("book", "bookcase", 2, 4, 26, 33, "#b9784a", "書櫃"),
-            _s("plush", "cabinet", 31, 8, 24, 20, "#f4a7bf", "娃娃櫃"),
-            _s("bag", "wardrobe", 70, 2, 28, 37, "#c98a5c", "衣櫃"),
-            _s("toy", "chest", 64, 80, 30, 15, "#6fb0d8", "玩具箱"),
+            _s("personal", "cabinet", 0.5, 17, 12, 11, "#f6efe6", "床頭櫃"),
+            _s("accessory", "drawer", 44, 21.5, 39.5, 17.5, "#f6f3f0", "梳妝台"),
+            _s("bottoms", "drawer", 86, 23.5, 14, 16.5, "#c9bde3", "抽屜櫃"),
+            _s("tops", "chest", 5, 82, 42, 14, "#bfe3d3", "衣物收納箱"),
+            _s("shoes", "chest", 55, 82, 40, 14, "#f3c7d3", "鞋櫃"),
         ],
     },
     "kitchen": {
-        "name": "廚房", "wall": "#dff4e8", "floor": "#efe3cf", "wall_y": 38,
-        "furniture": [_f("流理台", 0, 38, 62, 12, 7, "#f7f2ea", "#ffd59e")],
+        "name": "廚房", "wall": "#f4f4f2", "floor": "#ecdcc8", "wall_y": 50, "furniture": [],
         "storage": [
-            _s("snack", "cabinet", 2, 3, 28, 16, "#ffd59e", "零食櫃"),
-            _s("bread", "cabinet", 33, 3, 28, 16, "#e0a678", "麵包櫃"),
-            _s("dairy", "fridge", 68, 3, 30, 17, "#f2f7fa", "冰箱上層"),
-            _s("drink", "fridge", 68, 21, 30, 18, "#f2f7fa", "冰箱下層"),
-            _s("fruit", "drawer", 2, 43, 58, 7, "#ffd59e", "流理台抽屜"),
-            _s("dessert", "cabinet", 64, 76, 30, 18, "#f4a7bf", "點心櫃"),
+            _s("dishes", "cabinet", 0.5, 12, 24, 8.5, "#f6f3ea", "吊櫃左"),
+            _s("serveware", "cabinet", 26, 12, 20, 8.5, "#f6f3ea", "吊櫃右"),
+            _s("utensil", "drawer", 0.5, 23.5, 46, 8.5, "#bfe3cf", "流理台下櫃"),
+            _s("drink", "fridge", 47, 16.5, 14, 6, "#f6c6cf", "冰箱上層"),
+            _s("fridge", "fridge", 47, 22.5, 14, 9.5, "#f6c6cf", "冰箱下層"),
+            _s("cookware", "wardrobe", 72, 11.5, 25, 33.5, "#ead7b4", "高櫃"),
+            _s("produce", "drawer", 13, 32.5, 27, 16, "#bfe3cf", "中島左邊"),
+            _s("condiment", "cabinet", 40.5, 32.5, 27, 16, "#bfe3cf", "中島右邊"),
+        ],
+    },
+    "study": {
+        "name": "書房", "wall": "#f4f4f2", "floor": "#f0dcb8", "wall_y": 52, "furniture": [],
+        "storage": [
+            _s("stationery", "drawer", 6.5, 29.5, 12.5, 11.5, "#ead7b4", "書桌抽屜"),
+            _s("decor", "cabinet", 34, 12, 27, 8.5, "#ead7b4", "壁架"),
+            _s("tech", "cabinet", 61.5, 29.5, 11, 16.5, "#bfe3cf", "書桌櫃"),
+            _s("book", "bookcase", 73, 8, 22.5, 47, "#ead7b4", "書櫃"),
+        ],
+    },
+    "bath": {
+        "name": "浴室", "wall": "#e6dcf5", "floor": "#efdcc4", "wall_y": 50, "furniture": [],
+        "storage": [
+            _s("bathcare", "chest", 8, 82, 40, 14, "#c8e6f0", "沐浴用品籃"),
+            _s("oral", "cabinet", 35.5, 25, 45, 19, "#bfe3cf", "洗手台櫃"),
+            _s("towel", "bookcase", 81, 7.5, 18.5, 37.5, "#ead7b4", "毛巾架"),
         ],
     },
     "living": {
@@ -74,49 +109,46 @@ ROOMS = {
             _s("book", "bookcase", 2, 4, 14, 34, "#b9784a", "書櫃"),
             _s("plant", "cabinet", 20, 3, 28, 13, "#7cb36a", "花架櫃"),
             _s("gadget", "cabinet", 52, 3, 28, 13, "#6b7bc4", "電視櫃"),
-            _s("snack", "drawer", 84, 4, 14, 34, "#c98a5c", "零食抽屜櫃"),
+            _s("snack", "drawer", 84, 4, 14, 34, "#c98a5c", "杯碗抽屜櫃"),
             _s("cushion", "chest", 4, 84, 28, 13, "#5f9e8f", "抱枕收納箱"),
             _s("drink", "fridge", 38, 86, 22, 12, "#f2f7fa", "小冰箱"),
-            _s("toy", "chest", 66, 84, 30, 13, "#6fb0d8", "玩具箱"),
+            _s("toy", "chest", 66, 84, 30, 13, "#6fb0d8", "小物箱"),
         ],
     },
 }
 
-# 物品在收納空間裡佔幾格（寬, 高），依造型不同（第幾種圖）：高的書、大的熊、扁的麵包…
-# 收納時可以轉 90 度。
-SHAPES = {
-    "book":    [(1, 2), (1, 2), (2, 2), (1, 1)],
-    "plush":   [(2, 2), (1, 2), (2, 2), (1, 2)],
-    "bag":     [(2, 1), (2, 2), (2, 1), (2, 2)],
-    "toy":     [(1, 1), (2, 1), (1, 1), (2, 2)],
-    "fruit":   [(1, 1), (1, 1), (2, 1), (1, 1)],
-    "bread":   [(2, 1), (1, 1), (2, 1)],
-    "drink":   [(1, 2), (1, 2), (1, 2), (1, 1)],
-    "dessert": [(1, 1), (2, 1), (1, 1)],
-    "dairy":   [(1, 1), (2, 1), (1, 1)],
-    "snack":   [(2, 1), (1, 1), (1, 2)],
-    "gadget":  [(2, 1), (1, 2), (2, 1)],
-    "cushion": [(2, 2), (2, 1), (2, 2)],
-    "plant":   [(1, 2), (1, 1), (1, 2)],
-}
+# 收納時每種造型有多大（單位：半格，2 = 小、3 = 中、4 = 大）。圖照原比例畫，大的就畫大一點。
+# 每層層板有固定長度，要想好哪些放同一層才剛好放得下。
+SIZES = {"accessory":[3, 2, 3, 2, 3, 4, 4, 3], "book":[2, 4, 1, 2, 3, 2, 4, 3, 1, 2], "bottoms":[3, 4, 3, 3, 4, 2, 2, 4], "condiment":[2, 2, 2, 2, 2, 2, 2, 4, 2], "cookware":[4, 4, 3, 3, 4, 4, 4, 3, 3],
+         "cushion":[4, 4, 4, 3], "dishes":[3, 3, 2, 3, 3, 2, 3, 3, 2], "drink":[2, 2, 2, 2, 2, 2, 2, 3, 2], "fridge":[2, 3, 3, 2, 2, 3, 2], "gadget":[4, 2, 3, 3, 3],
+         "personal":[2, 3, 2, 3, 2, 2, 4, 3, 4], "plant":[3, 3, 3, 4], "produce":[2, 3, 3, 3, 2, 2, 2, 2, 2, 2], "serveware":[3, 2, 2, 3, 3, 3, 2, 3], "shoes":[3, 2, 3, 3, 3, 2, 2],
+         "snack":[2, 3, 2, 2, 3], "stationery":[3, 4, 3, 3, 4, 2, 3, 3, 3], "tops":[3, 3, 4, 3, 3, 4, 3, 3, 3, 4, 4], "toy":[2, 2, 3, 3, 2, 3], "utensil":[3, 2, 2, 4, 3, 2, 2],
+         "bathcare":[2, 3, 3, 3, 3, 3, 3, 3, 3, 3], "oral":[2, 2, 2, 3, 2, 2, 2, 3, 2], "towel":[4, 4, 4, 4, 4, 3, 3, 3, 3], "decor":[3, 3, 3, 3, 3, 4, 3, 3], "tech":[3, 3, 2, 3, 4, 2, 4, 3, 3]}
 
 # 每關的箱子：(類別, 這箱要裝幾件)。同一類可以出好幾箱，箱子大小不一樣比較難算。
 # time：清空房間的時間限制（秒），超過就輸。整理階段不限時，但放錯會扣星星。
 LEVELS = [
     {"id": "1-1", "time": 150, "name": "臥室 1-1", "room": "bed",
-     "tasks": [("book", 6), ("plush", 5), ("bag", 7), ("toy", 6), ("book", 7), ("plush", 6), ("bag", 5), ("toy", 6)]},   # 48 件
+     "tasks": [("tops", 6), ("bottoms", 5), ("shoes", 7), ("personal", 6), ("tops", 7), ("bottoms", 6), ("shoes", 5), ("personal", 6)]},   # 48 件
     {"id": "1-2", "time": 175, "name": "臥室 1-2", "room": "bed",
-     "tasks": [("book", 7), ("plush", 5), ("bag", 6), ("toy", 7), ("book", 5), ("plush", 7), ("bag", 6), ("toy", 5),
-               ("book", 6), ("plush", 6)]},                                                                           # 60 件
+     "tasks": [("tops", 7), ("bottoms", 5), ("shoes", 6), ("accessory", 7), ("personal", 5), ("tops", 6), ("bottoms", 7), ("shoes", 5),
+               ("accessory", 6), ("personal", 6)]},                                                                        # 60 件
     {"id": "2-1", "time": 195, "name": "廚房 2-1", "room": "kitchen",
-     "tasks": [("fruit", 6), ("bread", 7), ("drink", 5), ("dessert", 6), ("dairy", 7), ("snack", 5),
-               ("fruit", 6), ("bread", 5), ("drink", 7), ("dessert", 6), ("dairy", 5), ("snack", 7)]},              # 72 件
+     "tasks": [("dishes", 6), ("cookware", 7), ("drink", 5), ("produce", 6), ("fridge", 7), ("condiment", 5),
+               ("dishes", 6), ("cookware", 5), ("drink", 7), ("produce", 6), ("fridge", 5), ("condiment", 7)]},           # 72 件
     {"id": "2-2", "time": 215, "name": "廚房 2-2", "room": "kitchen",
-     "tasks": [("fruit", 7), ("bread", 5), ("drink", 6), ("dessert", 7), ("dairy", 5), ("snack", 6), ("fruit", 5),
-               ("bread", 7), ("drink", 6), ("dessert", 5), ("dairy", 7), ("snack", 6), ("fruit", 6), ("drink", 6)]},  # 84 件
+     "tasks": [("dishes", 7), ("cookware", 5), ("drink", 6), ("produce", 7), ("fridge", 5), ("condiment", 6), ("serveware", 5),
+               ("utensil", 7), ("dishes", 5), ("drink", 6), ("produce", 5), ("serveware", 7), ("utensil", 6), ("fridge", 7)]},  # 84 件
     {"id": "3-1", "time": 230, "name": "客廳 3-1", "room": "living",
      "tasks": [("gadget", 7), ("cushion", 6), ("plant", 7), ("book", 6), ("toy", 7), ("snack", 7), ("drink", 6),
                ("gadget", 6), ("cushion", 7), ("plant", 6), ("book", 7), ("toy", 6), ("snack", 6), ("drink", 7)]},    # 92 件
+    {"id": "4-1", "time": 235, "name": "書房 4-1", "room": "study",
+     "tasks": [("book", 7), ("stationery", 7), ("tech", 6), ("decor", 6), ("book", 6), ("stationery", 6), ("tech", 7),
+               ("decor", 7), ("book", 6), ("stationery", 7), ("tech", 6), ("decor", 7), ("book", 5)]},                     # 83 件
+    {"id": "5-1", "time": 240, "name": "浴室 5-1", "room": "bath",
+     "tasks": [("bathcare", 7), ("oral", 6), ("towel", 7), ("bathcare", 6), ("oral", 7), ("towel", 6), ("bathcare", 7),
+               ("oral", 6), ("towel", 7), ("bathcare", 6), ("oral", 7), ("towel", 6), ("bathcare", 6)]},                   # 84 件
+
 ]
 
 SLOT_CAPACITY = 6   # 暫存槽格數

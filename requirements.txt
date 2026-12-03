@@ -3,4 +3,6 @@ flask-socketio>=5.3
 simple-websocket>=1.0
 gunicorn>=22.0
 # MongoDB 存檔（帳號、進度）
-pymongo>=4.6
+pymongo[srv]>=4.6
+dnspython>=2.6
+certifi

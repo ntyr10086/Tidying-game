@@ -12,7 +12,7 @@ import os
 import random
 import time
 
-from .levels import CATEGORIES, ROOMS, LEVELS, SLOT_CAPACITY, ACTIVE_BINS, WORLD, SHAPES
+from .levels import CATEGORIES, ROOMS, LEVELS, SLOT_CAPACITY, ACTIVE_BINS, WORLD, SIZES
 
 
 def item_size(total):
@@ -232,57 +232,50 @@ class Game:
             return [ev]
         return []
 
-    # ---------- 整理階段：打開收納家具，把東西拼著塞進去（收納拼圖） ----------
-    # 每個收納家具有 S 層，每層高 2 格、寬 W 格。東西佔 (寬, 高) 格，可以轉 90 度。
-    # 空間大小是先「排一次排得下的擺法」再決定的 → 一定塞得下；放錯可以拿出來重排。
+    # ---------- 整理階段：打開收納家具，把東西一件件放上層板 ----------
+    # 每個收納家具有 S 層層板，每層長 L（半格）。東西照原比例有大有小（SIZES），
+    # 放上去會自動靠攏排好；一層放不下就要換一層，或把別的拿出來重排。
+    # 層板長度是先「排一次放得下的分法」再決定的 → 一定放得下。
     TRAY_MAX = 8
+    SHELF_MAX = 14                                           # 一層大約 7 個小東西寬
+    SHELF_ROWS = 5                                           # 最多幾層（太多層東西會畫得太小）
 
-    def shape(self, oid):
+    def isize(self, oid):
         it = self.items[oid]
-        sh = SHAPES.get(it["cat"], [(1, 1)])
-        return sh[it["k"] % len(sh)]
+        sz = SIZES.get(it["cat"], [2])
+        return sz[it["k"] % len(sz)]
 
     def _make_store(self):
         store = []
-        self.plan = {}                                       # 一種排得下的擺法（保證有解，也拿來測試）
+        self.plan = {}                                       # 一種放得下的分法（保證有解，也拿來測試）
         for st in self.room["storage"]:
             ids = [it["id"] for it in self.items if it["cat"] == st["cat"]]
             if not ids:
                 continue
-            ids.sort(key=lambda i: (-self.shape(i)[0] * self.shape(i)[1], -self.shape(i)[1]))
-            area = sum(self.shape(i)[0] * self.shape(i)[1] for i in ids)
-            S = max(1, -(-area // 14))                       # 每層大約 7 格寬
-            shelves = [{"t": [], "r0": [], "r1": [], "tw": 0, "w0": 0, "w1": 0} for _ in range(S)]
-            for i in ids:
-                w, h = self.shape(i)
-
-                def width_if(sh):
-                    if h == 2:
-                        return sh["tw"] + w + max(sh["w0"], sh["w1"])
-                    return sh["tw"] + max(min(sh["w0"], sh["w1"]) + w, max(sh["w0"], sh["w1"]))
-                sh = shelves[min(range(S), key=lambda j: (width_if(shelves[j]), j))]
-                if h == 2:
-                    sh["t"].append(i); sh["tw"] += w
-                elif sh["w0"] <= sh["w1"]:
-                    sh["r0"].append(i); sh["w0"] += w
-                else:
-                    sh["r1"].append(i); sh["w1"] += w
-            W = max(2, max(sh["tw"] + max(sh["w0"], sh["w1"]) for sh in shelves))
+            ids.sort(key=lambda i: -self.isize(i))
+            total = sum(self.isize(i) for i in ids)
+            S = min(self.SHELF_ROWS, max(1, -(-total // self.SHELF_MAX)))   # 最多 5 層，東西多就把層板加長
+            L = max(4, -(-total // S))
+            while True:                                      # 由大到小，放進第一個放得下的層；放不下就把層板加長一點
+                used, plan = [0] * S, {}
+                for i in ids:
+                    k = next((j for j in range(S) if used[j] + self.isize(i) <= L), None)
+                    if k is None:
+                        break
+                    used[k] += self.isize(i); plan[i] = k
+                if len(plan) == len(ids):
+                    break
+                L += 1
             ci = len(store)
-            for si, sh in enumerate(shelves):                # 高的靠左排，矮的分上下兩排接在後面
-                x = 0
-                for i in sh["t"]:
-                    self.plan[i] = (ci, si, x, 0); x += self.shape(i)[0]
-                for row, key in ((0, "r0"), (1, "r1")):
-                    xx = sh["tw"]
-                    for i in sh[key]:
-                        self.plan[i] = (ci, si, xx, row); xx += self.shape(i)[0]
-            store.append({"cat": st["cat"], "kind": st["kind"], "name": st["name"], "S": S, "W": W,
-                          "total": len(ids), "cells": {}, "count": 0})
+            for i, k in plan.items():
+                self.plan[i] = (ci, k)
+            store.append({"cat": st["cat"], "kind": st["kind"], "name": st["name"], "S": S, "L": L,
+                          "total": len(ids), "shelves": [[] for _ in range(S)], "count": 0})
         return store
 
     def store_view(self, c):
-        return {"cat": c["cat"], "kind": c["kind"], "name": c["name"], "S": c["S"], "W": c["W"], "total": c["total"], "count": c["count"]}
+        return {"cat": c["cat"], "kind": c["kind"], "name": c["name"], "S": c["S"], "L": c["L"],
+                "total": c["total"], "count": c["count"], "shelves": [list(sh) for sh in c["shelves"]]}
 
     def boxes_summary(self):
         return [{"cat": b["cat"], "n": len(b["items"])} for b in self.boxes]
@@ -292,30 +285,27 @@ class Game:
 
     def item_brief(self, oid):
         it = self.items[oid]
-        w, h = self.shape(oid)
-        return {"id": oid, "cat": it["cat"], "v": it["v"], "k": it["k"], "w": w, "h": h}
+        return {"id": oid, "cat": it["cat"], "v": it["v"], "k": it["k"], "size": self.isize(oid)}
 
-    def place(self, item_id, ci, shelf, col, row, rot):
-        """把托盤上的一件放進第 ci 個收納家具的第 shelf 層，左上角在 (col, row)，rot=1 表示轉 90 度。"""
+    def place(self, item_id, ci, shelf, index=None):
+        """把托盤上的一件放到第 ci 個收納家具的第 shelf 層，插在第 index 件前面（沒給就放最後）。"""
         if self.state != "tidy" or item_id not in self.loose or not (0 <= ci < len(self.store)):
             return []
         c, it = self.store[ci], self.items[item_id]
         if c["cat"] != it["cat"]:
             self.mistakes += 1
             return [{"t": "misplace", "item": item_id, "mistakes": self.mistakes}]
-        w, h = self.shape(item_id)
-        if rot:
-            w, h = h, w
-        cells = [(shelf, col + dx, row + dy) for dx in range(w) for dy in range(h)]
-        if not (0 <= shelf < c["S"] and 0 <= col and col + w <= c["W"] and 0 <= row and row + h <= 2) \
-                or any(k in c["cells"] for k in cells):
-            return [{"t": "nofit", "item": item_id}]
-        for k in cells:
-            c["cells"][k] = item_id
+        if not (0 <= shelf < c["S"]):
+            return []
+        row = c["shelves"][shelf]
+        if sum(self.isize(i) for i in row) + self.isize(item_id) > c["L"]:
+            return [{"t": "nofit", "item": item_id, "shelf": shelf}]
+        index = len(row) if index is None else max(0, min(len(row), int(index)))
+        row.insert(index, item_id)
         c["count"] += 1
-        self.where[item_id] = (ci, shelf, col, row, 1 if rot else 0)
+        self.where[item_id] = (ci, shelf)
         self.loose.remove(item_id)
-        events = [{"t": "placed", "item": item_id, "c": ci, "shelf": shelf, "col": col, "row": row, "rot": 1 if rot else 0}]
+        events = [{"t": "placed", "item": item_id, "c": ci, "shelf": shelf, "row": list(row)}]
         if c["count"] == c["total"]:
             events.append({"t": "full", "c": ci})
         if not self.loose:
@@ -327,15 +317,16 @@ class Game:
         return events
 
     def lift(self, item_id):
-        """把已經放進去的拿出來（重新排）。托盤滿了就不行。"""
+        """把已經放上去的拿下來（重新排）。托盤滿了就不行。"""
         if self.state != "tidy" or item_id not in self.where or len(self.loose) >= self.TRAY_MAX:
             return []
-        ci = self.where.pop(item_id)[0]
+        ci, shelf = self.where.pop(item_id)
         c = self.store[ci]
-        c["cells"] = {k: v for k, v in c["cells"].items() if v != item_id}
+        c["shelves"][shelf].remove(item_id)
         c["count"] -= 1
         self.loose.insert(0, item_id)
-        return [{"t": "lifted", "item": item_id, "c": ci, "loose": self.loose_view()}]
+        return [{"t": "lifted", "item": item_id, "c": ci, "shelf": shelf, "row": list(c["shelves"][shelf]),
+                 "loose": self.loose_view()}]
 
     def stars(self):
         return 3 if self.mistakes == 0 else 2 if self.mistakes <= 3 else 1
