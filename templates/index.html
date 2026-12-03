@@ -4,20 +4,43 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>整理出租屋</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/game.css') }}">
 </head>
 <body>
 <div id="app">
+  <!-- 上面：回選單、關卡名稱和剩幾件、「⋯」（音效、重來） -->
   <div class="top">
-    <button class="btn" id="bMenu">關卡</button>
+    <button class="ib" id="bMenu" aria-label="回關卡選單"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
     <h1><span id="lvName">整理出租屋</span><small id="left">連線中…</small></h1>
-    <button class="btn" id="bSnd" aria-label="音效">音效開</button>
-    <button class="btn" id="bRe">重來</button>
+    <button class="ib" id="bMore" aria-label="更多：音效、重來" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg></button>
+    <div class="more" id="more" hidden>
+      <button id="bSnd">音效開</button>
+      <button id="bRe">重來這關</button>
+      <button id="bHelp">怎麼玩</button>
+    </div>
   </div>
+  <!-- 箱子（找東西階段）／收納家具快捷鈕（收納階段） -->
   <div class="bins" id="bins"></div>
+  <div class="chips" id="chips" hidden></div>
   <div class="pend" id="pend"></div>
-  <div class="shelf" id="shelf"><div class="slots" id="slots"></div></div>
-  <div class="area" id="area"><div class="scene" id="scene"></div><div id="field"></div><div id="badges"></div><div class="cab" id="cab" hidden></div><div class="toast" id="toast" hidden></div></div>
+  <!-- 房間：放大、可以左右拖曳看；提示泡泡、看全景、小地圖疊在上面 -->
+  <div class="area" id="area">
+    <div id="world"><div class="scene" id="scene"></div><div id="field"></div><div id="badges"></div></div>
+    <div class="toast" id="toast" hidden></div>
+    <button class="edge l" id="eL" aria-label="往左看" hidden><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button class="edge r" id="eR" aria-label="往右看" hidden><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    <button class="pano" id="bPano" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>看全景</span></button>
+    <div class="mini" id="mini" role="img" aria-label="小地圖：目前看的位置" hidden><i id="miniBox"></i></div>
+  </div>
+  <!-- 最下面：暫存托盤（拇指按得到） -->
+  <div class="shelf" id="shelf">
+    <div class="shhead"><span id="trayT">暫存托盤</span><small id="trayS">放滿就輸囉</small></div>
+    <div class="slots" id="slots"></div>
+  </div>
+  <!-- 收納家具：從下面滑上來 -->
+  <section class="cab" id="cab" hidden></section>
   <div class="ov" id="ov" hidden><div class="card" id="card"></div></div>
   <div class="status" id="status" hidden>和伺服器斷線了，請確認 python app.py 還開著</div>
 </div>

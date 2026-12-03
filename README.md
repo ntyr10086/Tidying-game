@@ -51,6 +51,7 @@ python app.py
 - 臥室、廚房、書房、浴室的物品是素材包 Room_Assets_Classified 的圖（`static/sprites/<類別>/rm_*.png`，依素材包的分類：上衣外套、褲裙洋裝、鞋襪、配件、個人小物、鍋具、碗盤餐具、飲料、調味料、冷藏食品、蔬果、餐桌器皿、廚房工具）。
 - 房間背景是素材包的橫式房間圖，用 `python tools/make_bg_from_assets.py <素材包的 Assets/Sprites/Rooms>` 轉成背景（整張完整顯示，畫面跟著變成橫的；東西散落的位置寫在 levels.py 的 `zones`），存成 `static/rooms/bed.webp`、`kitchen.webp`、`study.webp`、`bath.webp`。`.webp` 會優先於舊的像素 `.png`。
 - 書房 4-1：書本閱讀、文具、3C用品、擺飾；浴室 5-1：沐浴用品、口腔清潔、毛巾浴巾。客廳（3-1）還是像素背景＋貼紙圖。
+- 收納櫃素材：`static/furniture/*.png`（兩張綠幕櫃子圖去背，16 款）。`tools/make_bg_from_assets.py` 的 `PLACE` 決定哪個櫃子擺在哪個房間、哪個位置，`levels.py` 的 storage 框要跟著對齊（工具會印出框的數字）。
 - 同一個資料夾裡，`rm_` 開頭的圖優先，其次 `st_`，舊圖不用刪。
 
 ## 像素圖

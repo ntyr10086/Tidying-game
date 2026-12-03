@@ -3,7 +3,8 @@
 (() => {
 const C = window.CONFIG, CATS = C.categories, CAP = C.cap, NBINS = C.bins;
 const $ = id => document.getElementById(id);
-const area = $('area'), field = $('field'), fx = $('fx');
+const area = $('area'), field = $('field'), fx = $('fx'), world = $('world');
+const V = { ox: 0, oy: 0, ww: 0, wh: 0, max: 0, pano: false };   // 房間怎麼放在畫面上：縮放後的大小、左右拖到哪
 const store = {
   get(k, d) { try { const v = localStorage.getItem('tidy_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('tidy_' + k, JSON.stringify(v)); } catch (e) {} },
@@ -193,9 +194,10 @@ function hitTest(px, py) {
 function buildLevel(d) {
   const bgUrl = C.roomImages[d.room], wide = !!(bgUrl && bgUrl.endsWith('.webp'));   // 素材包的房間圖：橫的、整張完整顯示
   $('app').classList.toggle('wide', wide); area.classList.toggle('wide', wide);
+  V.pano = false; V.ox = null;                                  // 新關卡：從房間中間開始看
   const W = d.world.w, H = wide ? Math.round(W * 559 / 1024)
     : Math.max(420, Math.min(900, Math.round(W * area.clientHeight / Math.max(1, area.clientWidth))));
-  G = { ...d, world: { w: W, h: H }, itemsById: {}, left: d.items.length, dropQueue: [], dropClock: 0, settled: false, live: [] };
+  G = { ...d, wide, world: { w: W, h: H }, itemsById: {}, left: d.items.length, dropQueue: [], dropClock: 0, settled: false, live: [] };
   G.r = d.size * 0.4; G.t = d.size * 0.2;
   G.furn = d.furniture.map(f => ({ x: f.x / 100 * W, y: f.y / 100 * H, w: f.w / 100 * W, d: f.d / 100 * H, h: f.h / 100 * H }));
   G.dropEvery = Math.min(50, 2400 / d.items.length);
@@ -223,17 +225,54 @@ function buildLevel(d) {
   closeCab(true); $('badges').innerHTML = '';
   G.t0 = performance.now(); G.askedTime = false; G.mistakes = 0;
   $('toast').hidden = true;
+  $('mini').style.backgroundImage = bg ? `url(${bg})` : '';
+  $('bins').hidden = false; $('chips').hidden = true; area.classList.remove('dim', 'cab-open');
   G.slot = d.slot.map(s => ({ ...s, sEl: null }));
   $('slots').innerHTML = ''; $('slots').style.setProperty('--cap', CAP);
   for (let i = 0; i < CAP; i++) { const c = document.createElement('div'); c.className = 'cell'; $('slots').appendChild(c); }
   layout(); renderBins(); renderSlots(true); renderInfo();
+  setTimeout(() => { if (G && G.state === 'play') toast('點最上面的東西，收進對的箱子', 3500); }, T(400));
 }
 function layout() {
   if (!G) return;
-  scaleX = area.clientWidth / G.world.w; scaleY = area.clientHeight / G.world.h;
+  const aw = area.clientWidth, ah = area.clientHeight, W = G.world.w, H = G.world.h;
+  if (!G.wide) {                                              // 像素客廳：整個房間剛好填滿
+    scaleX = aw / W; scaleY = ah / H; V.ww = aw; V.wh = ah; V.max = 0; V.ox = 0; V.oy = 0;
+  } else {                                                    // 橫的房間：照高度放大，左右拖著看；「看全景」就整張縮進來
+    let s = ah / H;
+    if (V.pano || W * s <= aw) s = Math.min(aw / W, ah / H);
+    scaleX = scaleY = s; V.ww = W * s; V.wh = H * s; V.max = V.ww - aw > 1 ? V.ww - aw : 0; V.oy = (ah - V.wh) / 2;
+    V.ox = V.max ? clampX(V.ox == null ? -V.max / 2 : V.ox) : (aw - V.ww) / 2;
+  }
+  world.style.width = V.ww + 'px'; world.style.height = V.wh + 'px';
   field.style.transform = `scale(${scaleX},${scaleY})`;
-  $('slots').style.setProperty('--ss', Math.round($('slots').clientWidth / CAP * .66) + 'px');
+  applyPan();
+  $('slots').style.setProperty('--ss', Math.round(Math.min(56, $('slots').clientWidth / (G.state === 'tidy' ? TRAY : CAP)) * .7) + 'px');
 }
+const clampX = x => Math.min(0, Math.max(-V.max, x));
+function applyPan(glide) {
+  world.classList.toggle('glide', !!glide);
+  world.style.transform = `translate(${V.ox}px,${V.oy}px)`;
+  const can = V.max > 0;
+  $('eL').hidden = !can || V.ox > -2; $('eR').hidden = !can || V.ox < -V.max + 2;
+  $('bPano').hidden = !(G && G.wide && (can || V.pano));
+  $('bPano').querySelector('span').textContent = V.pano ? '放大看' : '看全景';
+  $('mini').hidden = !can;
+  if (can) { const b = $('miniBox'); b.style.left = (-V.ox / V.ww * 100) + '%'; b.style.width = (area.clientWidth / V.ww * 100) + '%'; }
+}
+function panTo(x, glide = true) {                             // 讓房間裡的這個位置（縮放後的像素）跑到畫面中間
+  if (!V.max) return;
+  V.ox = clampX(area.clientWidth / 2 - x); applyPan(glide);
+}
+$('eL').onclick = e => { e.stopPropagation(); V.ox = clampX(V.ox + area.clientWidth * .6); applyPan(true); };
+$('eR').onclick = e => { e.stopPropagation(); V.ox = clampX(V.ox - area.clientWidth * .6); applyPan(true); };
+$('bPano').onclick = e => { e.stopPropagation(); V.pano = !V.pano; layout(); };
+$('mini').addEventListener('pointerdown', e => {
+  e.stopPropagation(); e.preventDefault();
+  const r = $('mini').getBoundingClientRect(); panTo((e.clientX - r.left) / r.width * V.ww);
+});
+for (const id of ['eL', 'eR', 'bPano']) $(id).addEventListener('pointerdown', e => e.stopPropagation());
+
 function binHTML(b) {
   if (!b) return `<div class="lab"><div class="nm">完成</div><div class="ct">✓</div></div>`;
   const c = CATS[b.cat];
@@ -263,15 +302,21 @@ function timeLeft() { return G.limit ? G.limit + G.grace - (performance.now() - 
 function renderInfo() {
   if (G.state === 'tidy') {
     const n = G.store.reduce((a, c) => a + c.total - c.count, 0);
-    $('left').textContent = `收納中 · 還有 ${n} 件 · 放錯 ${G.mistakes}`;
+    $('left').textContent = `收納 · 還有 ${n} 件 · 放錯 ${G.mistakes} 次`;
     $('left').classList.remove('hurry');
-    $('pend').textContent = G.boxesLeft.length ? `還有 ${G.boxesLeft.length} 箱要拆` : '最後一箱了';
+    const nx = G.boxesLeft[0];
+    $('pend').textContent = (G.loose.length ? `托盤上：${CATS[G.curCat].name} ${G.loose.length} 件` : '托盤空了') +
+      (nx ? ` · 下一箱：${CATS[nx.cat].name}` + (G.boxesLeft.length > 1 ? `（後面還有 ${G.boxesLeft.length - 1} 箱）` : '') : ' · 最後一箱了');
+    $('trayT').innerHTML = `托盤 <b>${G.loose.length}</b> 件`;
+    $('trayS').textContent = '先點一件，再點櫃子';
     return;
   }
   const tl = timeLeft();
-  $('left').textContent = `剩 ${G.left} 件 · 暫存 ${G.slot.length}/${CAP}` + (tl != null && G.state === 'play' ? ` · ⏱ ${fmt(Math.max(0, Math.ceil(Math.min(tl, G.limit))))}` : '');
+  $('left').textContent = `剩 ${G.left} 件` + (tl != null && G.state === 'play' ? ` · ⏱ ${fmt(Math.max(0, Math.ceil(Math.min(tl, G.limit))))}` : '');
   $('left').classList.toggle('hurry', tl != null && tl < 20 && G.state === 'play');
-  $('pend').textContent = G.pending.length ? `下一箱：${CATS[G.pending[0]].name}（後面還有 ${G.pending.length} 箱）` : '最後的箱子了';
+  $('pend').textContent = G.pending.length ? `下一箱：${CATS[G.pending[0]].name} · 後面還有 ${G.pending.length} 箱` : '最後的箱子了';
+  $('trayT').innerHTML = `暫存托盤 <b>${G.slot.length} / ${CAP}</b>`;
+  $('trayS').textContent = '放滿就輸囉';
 }
 // 倒數計時：時間到了問伺服器（伺服器自己算時間，真的到了才判輸）
 setInterval(() => {
@@ -300,13 +345,30 @@ function fly(html, from, to, fs, ts, dur = 320, arc = 50) {
 }
 const binTarget = i => { const b = $('bins').children[i]; return center(b.querySelector('.ico') || b); };
 
-// ---- 點擊：找出點到「最上面」的那件，把它的編號送給伺服器 ----
+// ---- 點房間：按下去拖動＝左右看房間；沒拖動就放開＝點東西 ----
+let pan = null;
 area.addEventListener('pointerdown', e => {
   e.preventDefault();
-  if (G && G.state === 'tidy') { tidyTap(e.clientX, e.clientY); return; }
+  pan = { x: e.clientX, y: e.clientY, ox: V.ox, moved: false };
+});
+document.addEventListener('pointermove', e => {
+  if (!pan) return;
+  const dx = e.clientX - pan.x;
+  if (!pan.moved && Math.abs(dx) > 8 && V.max) { pan.moved = true; area.classList.add('panning'); }
+  if (pan.moved) { V.ox = clampX(pan.ox + dx); applyPan(); }
+});
+document.addEventListener('pointerup', e => {
+  if (!pan) return;
+  const p = pan; pan = null; area.classList.remove('panning');
+  if (!p.moved) tapRoom(p.x, p.y);
+});
+document.addEventListener('pointercancel', () => { pan = null; area.classList.remove('panning'); });
+
+function tapRoom(cx, cy) {
+  if (G && G.state === 'tidy') { tidyTap(cx, cy); return; }
   if (busy || !G || G.state !== 'play' || !G.settled) return;
-  const r = area.getBoundingClientRect();
-  const hit = hitTest((e.clientX - r.left) / scaleX, (e.clientY - r.top) / scaleY);
+  const r = world.getBoundingClientRect();
+  const hit = hitTest((cx - r.left) / scaleX, (cy - r.top) / scaleY);
   if (!hit) return;
   if (isBlocked(hit)) {                                  // 上面有東西壓著：拿不起來，抖一下
     hit.el.classList.remove('nope'); void hit.el.offsetWidth; hit.el.classList.add('nope'); SFX.nope();
@@ -319,7 +381,7 @@ area.addEventListener('pointerdown', e => {
     try { if (!err && res && res.events.length) await play(res.events); }
     finally { busy = false; }
   });
-});
+}
 
 async function play(events) {
   let pickedFrom = null, picked = null;
@@ -381,8 +443,9 @@ function startTidy(ev) {
   G.store = ev.store.map(c => ({ ...c, rect: G.storage.find(s => s.cat === c.cat) }));
   G.plan = ev.plan; G.loose = ev.loose; G.boxesLeft = ev.boxes; G.curCat = ev.loose.length ? ev.loose[0].cat : null;
   $('shelf').classList.remove('warn'); $('shelf').classList.add('tray');
-  buildBadges(); renderTray(); tidyBins(); renderInfo();
-  toast('<b>房間清空了，開始收納！</b>點房間裡的櫃子、衣櫃、冰箱、抽屜或箱子把它打開，再點層板把下面選好的東西放進去。東西有大有小，一層放不下就換一層。', 6000);
+  $('bins').hidden = true; $('chips').hidden = false;
+  buildBadges(); buildChips(); renderTray(); renderInfo(); layout();
+  toast('<b>房間清空了！</b>點有標籤的櫃子打開，再點層板放進去', 5000);
 }
 function buildBadges() {                                   // 房間裡每個收納家具上的小標籤（點了打開）
   const box = $('badges'); box.innerHTML = '';
@@ -403,57 +466,73 @@ function buildBadges() {                                   // 房間裡每個收
     });
   });
 }
+function buildChips() {                                    // 上面一排：每個收納家具的快捷鈕（房間拖到哪都點得到）
+  const box = $('chips'); box.innerHTML = '';
+  G.store.forEach((c, ci) => {
+    const b = document.createElement('button'); b.className = 'chip'; b.dataset.ci = ci;
+    b.onclick = () => { if (!busy) openCab(ci); };
+    box.appendChild(b); c.chip = b;
+  });
+  updateBadges();
+}
 function updateBadges() {
-  G.store.forEach(c => {
-    c.badge.querySelector('b').textContent = c.count === c.total ? '✓' : `${c.count}/${c.total}`;
-    c.badge.classList.toggle('full', c.count === c.total);
+  G.store.forEach((c, ci) => {
+    const done = c.count === c.total;
+    if (c.badge) { c.badge.querySelector('b').textContent = done ? '✓' : `${c.count}/${c.total}`; c.badge.classList.toggle('full', done); }
+    if (c.chip) {
+      c.chip.innerHTML = `${c.name} ${c.count}/${c.total}` + (done ? ' <span class="ok">✓</span>' : '');
+      c.chip.classList.toggle('on', !!cab && cab.ci === ci);
+    }
   });
 }
-function renderTray() {
-  const box = $('slots'); box.innerHTML = ''; box.style.setProperty('--cap', TRAY);
-  for (let i = 0; i < TRAY; i++) { const c = document.createElement('div'); c.className = 'cell'; box.appendChild(c); }
+function renderTray() {                                    // 托盤：櫃子關著時在最下面；打開時在面板裡
+  const inSheet = !!(cab && cab.tray);
+  const box = inSheet ? cab.tray : $('slots');
+  box.innerHTML = '';
+  if (!inSheet) {
+    box.style.setProperty('--cap', TRAY);
+    for (let i = 0; i < TRAY; i++) { const c = document.createElement('div'); c.className = 'cell'; box.appendChild(c); }
+  } else if (!G.loose.length) box.innerHTML = '<span class="empty">托盤空了</span>';
   G.loose.forEach((it, i) => {
-    const d = document.createElement('div'); d.className = 'sitem titem';
-    d.innerHTML = `<span class="tz" style="--z:${.45 + it.size * .13}">${icon(it.cat, it.v)}</span>`;   // 大的看起來就大
-    d.style.left = `calc((100% - ${(TRAY - 1) * 4}px) / ${TRAY} * ${i} + ${i * 4}px)`;
-    d.style.width = `calc((100% - ${(TRAY - 1) * 4}px) / ${TRAY})`;
+    const d = document.createElement(inSheet ? 'button' : 'div'); d.className = 'sitem titem';
+    d.setAttribute('aria-label', CATS[it.cat].name);
+    d.innerHTML = `<span class="tz" style="--z:${inSheet ? .55 + it.size * .1 : .45 + it.size * .13}">${icon(it.cat, it.v)}</span>`;   // 大的看起來就大
+    if (!inSheet) {
+      d.style.left = `calc((100% - ${(TRAY - 1) * 6}px) / ${TRAY} * ${i} + ${i * 6}px)`;
+      d.style.width = `calc((100% - ${(TRAY - 1) * 6}px) / ${TRAY})`;
+    }
     d.addEventListener('pointerdown', e => {
       e.preventDefault(); e.stopPropagation();
       select(it); SFX.pick(); drag = { it, x: e.clientX, y: e.clientY, el: null };
-      if (!cab) toast('選好了！點房間裡對的收納家具把它打開', 1400);
+      if (!cab) toast('選好了！點對的櫃子把它打開', 1400);
     });
     it.sEl = d; box.appendChild(d);
   });
-  box.style.setProperty('--ss', Math.round(box.clientWidth / TRAY * .62) + 'px');
+  if (!inSheet) box.style.setProperty('--ss', Math.round(Math.min(56, box.clientWidth / TRAY) * .62) + 'px');
   if (!G.loose.includes(sel)) sel = null;
   select(sel || G.loose[0]);
-}
-function tidyBins() {
-  const el = $('bins').children, nx = G.boxesLeft[0];
-  el[0].innerHTML = G.loose.length
-    ? `<div class="ico">${icon(G.curCat)}</div><div class="lab" style="--c:${CATS[G.curCat].color}"><div class="nm">托盤上</div><div class="ct">${CATS[G.curCat].name}<span> ${G.loose.length} 件</span></div></div>`
-    : `<div class="lab"><div class="nm">托盤上</div><div class="ct">—</div></div>`;
-  el[0].classList.toggle('closed', !G.loose.length);
-  if (el[1]) {
-    el[1].innerHTML = nx ? `<div class="ico">${icon(nx.cat)}</div><div class="lab" style="--c:${CATS[nx.cat].color}"><div class="nm">下一箱</div><div class="ct">${CATS[nx.cat].name}<span> ${nx.n} 件</span></div></div>`
-                         : `<div class="lab"><div class="nm">下一箱</div><div class="ct">沒有了</div></div>`;
-    el[1].classList.toggle('closed', !nx);
-  }
 }
 function select(it) {
   if (sel && sel.sEl) sel.sEl.classList.remove('sel');
   sel = it || null; if (sel && sel.sEl) sel.sEl.classList.add('sel');
+  markFits();
 }
 
-// 打開收納家具：門打開（抽屜拉出、箱蓋掀開），裡面是 S 層層板，每層長 L（半格 hu 像素）
+// 打開收納家具：面板從下面滑上來，門打開（抽屜拉出、箱蓋掀開），裡面是 S 層層板，每層長 L（半格 hu 像素）
 function openCab(ci) {
-  const c = G.store[ci], ar = area.classList.contains('wide') ? { width: innerWidth, height: innerHeight } : area.getBoundingClientRect();
+  if (cab && cab.ci === ci) return;
+  const c = G.store[ci], app = $('app'), ar = app.getBoundingClientRect(), at = area.getBoundingClientRect();
+  const root = $('cab'), wasOpen = !!cab && root.classList.contains('open');
   const book = c.cat === 'book', ov = book ? .55 : .8, W = book ? c.L * ov : c.L * ov + (1 - ov) * 4;   // 書只露出細細的書脊緊緊排；其他東西微微重疊
-  const hu = Math.floor(Math.min((ar.width - 64) / W, (ar.height - 170) / (c.S * 5), 30));
-  const root = $('cab'); root.innerHTML = ''; root.hidden = false; root.className = 'cab k-' + c.kind;
+  const sheetMax = Math.max(320, ar.bottom - at.top - 60);      // 面板上緣留一點房間（看得到提示和櫃子）
+  const sw = Math.min(ar.width, 560);
+  const hu = Math.max(6, Math.floor(Math.min((sw - 32 - 22) / (W + .8), (sheetMax - 210) / (c.S * 5 + 1), 30)));
+  root.innerHTML = ''; root.hidden = false; root.className = 'cab k-' + c.kind + (wasOpen ? ' open' : '');
   root.style.setProperty('--cc', c.rect.color); root.style.setProperty('--hu', hu + 'px');
+  root.style.maxHeight = sheetMax + 'px';
+  const grab = document.createElement('div'); grab.className = 'grab';
   const head = document.createElement('div'); head.className = 'cabhead';
-  head.innerHTML = `${icon(c.cat)}<b>${c.name}</b><span id="cabCount"></span>`;
+  head.innerHTML = `${icon(c.cat)}<h2>${c.name}</h2><span id="cabCount"></span><i></i><button class="btn main" id="bClose">關上</button>`;
   const frame = document.createElement('div'); frame.className = 'cabf';
   const inner = document.createElement('div'); inner.className = 'cabin';
   for (let s = 0; s < c.S; s++) {
@@ -465,14 +544,17 @@ function openCab(ci) {
   const doors = document.createElement('div'); doors.className = 'doors';
   doors.innerHTML = c.kind === 'drawer' ? '<i class="dw"></i>' : c.kind === 'chest' ? '<i class="lid"></i>' : c.kind === 'fridge' ? '<i class="door one"></i>' : '<i class="door l"></i><i class="door r"></i>';
   frame.appendChild(doors);
-  const btns = document.createElement('div'); btns.className = 'cabbtn';
-  btns.innerHTML = '<button class="btn main" id="bClose">關上</button>';
-  root.append(head, frame, btns);
-  cab = { ci, c, hu, ov, W, inner, root };
+  const ct = document.createElement('div'); ct.className = 'ctray';
+  ct.innerHTML = '<span>要收的東西（先點一件，再點層板）</span><div class="list"></div>';
+  root.append(grab, head, frame, ct);
+  cab = { ci, c, hu, ov, W, inner, root, tray: ct.querySelector('.list') };
   for (let s = 0; s < c.S; s++) layShelf(s);
   $('bClose').onclick = () => closeCab();
-  cabCount();
-  requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('open')));
+  area.classList.add('dim', 'cab-open');
+  renderTray(); cabCount(); updateBadges();
+  const r = c.rect; panTo((r.x + r.w / 2) / 100 * V.ww);   // 房間轉到這個櫃子
+  c.chip && c.chip.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: RM ? 'auto' : 'smooth' });
+  requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('open', 'doors-open')));
   tone(420, .08, 'triangle', .08); tone(560, .1, 'triangle', .08, .08);
 }
 // 依照伺服器給的順序，把一層的東西由左到右靠攏排好（已經在的會滑過去，不會重畫）
@@ -505,14 +587,31 @@ function layShelf(s, fresh) {
   Object.values(els).forEach(e => e.remove());
   const last = ids.length && info[ids[ids.length - 1]], used = !last ? 0 : sc !== 1 ? x : x + (1 - cab.ov) * last.size;
   row.style.setProperty('--free', Math.max(0, cab.W - used) * hu + 'px');
+  markFits();
+}
+// 選好的東西放得進哪幾層：那幾層亮起來，第一層寫「點這層放進去」
+function markFits() {
+  if (!cab) return;
+  let first = true;
+  [...cab.inner.children].forEach((row, s) => {
+    const used = cab.c.shelves[s].reduce((a, id) => a + info[id].size, 0);
+    const ok = !!sel && sel.cat === cab.c.cat && used + sel.size <= cab.c.L;
+    row.classList.toggle('fits', ok); row.classList.toggle('first', ok && first);
+    let h = row.querySelector('.hint');
+    if (ok && first) { if (!h) { h = document.createElement('span'); h.className = 'hint'; h.textContent = '點這層放進去'; row.appendChild(h); } }
+    else if (h) h.remove();
+    if (ok) first = false;
+  });
 }
 function cabCount() { if (cab) $('cabCount').textContent = `${cab.c.count} / ${cab.c.total}`; }
 function closeCab(now) {
   const root = $('cab'); if (!root) return;
-  if (now || !cab) { root.hidden = true; root.innerHTML = ''; cab = null; return; }
-  root.classList.remove('open'); root.classList.add('closing'); tone(300, .1, 'triangle', .08);
-  cab = null;
-  setTimeout(() => { if (!cab) { root.hidden = true; root.innerHTML = ''; root.classList.remove('closing'); } }, T(480));
+  area.classList.remove('dim', 'cab-open');
+  const had = !!cab; cab = null;
+  if (G && G.state === 'tidy' && had) { renderTray(); updateBadges(); }
+  if (now || !had) { root.hidden = true; root.innerHTML = ''; root.className = 'cab'; return; }
+  root.classList.remove('open', 'doors-open'); tone(300, .1, 'triangle', .08);
+  setTimeout(() => { if (!cab) { root.hidden = true; root.innerHTML = ''; } }, T(360));
 }
 
 document.addEventListener('pointermove', e => {
@@ -526,29 +625,35 @@ document.addEventListener('pointermove', e => {
 document.addEventListener('pointerup', e => {
   if (!drag) return;
   const d = drag; drag = null;
-  if (d.el) { d.el.remove(); const r = area.getBoundingClientRect(); if (e.clientY > r.top && e.clientY < r.bottom) tidyTap(e.clientX, e.clientY); }
+  if (d.el) { d.el.remove(); tidyTap(e.clientX, e.clientY, true); }
+});
+$('cab').addEventListener('pointerdown', e => {            // 面板裡：點層板放進去、點層板上的東西拿下來
+  if (e.target.closest('button')) return;
+  e.preventDefault(); tidyTap(e.clientX, e.clientY);
 });
 
-function tidyTap(cx, cy) {
-  if (busy) return;
+function tidyTap(cx, cy, dropped) {
+  if (busy || !G || G.state !== 'tidy') return;
   const el = document.elementFromPoint(cx, cy);
   if (!el || el.closest('button')) return;
-  if (cab) {
+  if (el.closest('#cab')) {
+    if (!cab) return;
     const pc = el.closest('.itm');
     if (pc) return liftItem(+pc.dataset.id);
     const row = el.closest('.srow');
     if (row) {
-      const s = +row.dataset.s, left = row.getBoundingClientRect().left;
+      const s = +row.dataset.s;
       let idx = 0;                                          // 插在點的位置：數一數左邊有幾件
       row.querySelectorAll('.itm').forEach(e => { const r = e.getBoundingClientRect(); if (r.left + r.width / 2 < cx) idx++; });
-      return placeAt(s, Math.min(idx, cab.c.shelves[s].length), cx - left);
+      return placeAt(s, Math.min(idx, cab.c.shelves[s].length));
     }
-    if (!el.closest('.cabf')) closeCab();                  // 點外面＝關上
     return;
   }
+  if (!el.closest('#area')) return;
   const b = el.closest('.sbadge');
   if (b) openCab(+b.dataset.ci);
-  else toast('點房間裡的收納家具（有小標籤的）把它打開', 1600);
+  else if (cab) { if (!dropped) closeCab(); }             // 點房間空的地方＝關上
+  else if (!dropped) toast('點有小標籤的櫃子，或上面的按鈕把它打開', 1600);
 }
 function placeAt(s, index) {
   if (!sel) { toast('托盤空了，可以關上或拿出來重排', 1400); return; }
@@ -589,7 +694,7 @@ async function playTidy(events, a) {
           el.style.visibility = '';
         }
       }
-      SFX.bin(); cabCount(); updateBadges(); tidyBins(); renderInfo();
+      SFX.bin(); cabCount(); updateBadges(); renderInfo();
     } else if (ev.t === 'full') {
       SFX.full(); const c = G.store[ev.c];
       if (cab && cab.ci === ev.c) {
@@ -613,11 +718,11 @@ async function playTidy(events, a) {
       const keep = Object.fromEntries(G.loose.map(o => [o.id, o]));
       G.loose = ev.loose.map(o => keep[o.id] || o);
       sel = G.loose[0]; renderTray(); SFX.slot();
-      cabCount(); updateBadges(); tidyBins(); renderInfo();
+      cabCount(); updateBadges(); renderInfo();
     } else if (ev.t === 'box_next') {
       remember(ev.loose);
       G.loose = ev.loose; G.boxesLeft = ev.boxes; G.curCat = G.loose[0].cat;
-      await wait(200); SFX.full(); renderTray(); tidyBins(); renderInfo();
+      await wait(200); SFX.full(); renderTray(); renderInfo();
       toast(`拆開下一箱：${CATS[G.curCat].name}`, 1500);
     } else if (ev.t === 'win') {
       renderInfo(); await wait(cab ? 200 : 900); closeCab(); await wait(700); end(ev);
@@ -626,39 +731,80 @@ async function playTidy(events, a) {
 }
 
 // ---- 結算、選單 ----
+const STAR = (sz, on) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.2 1.3-6.6L2.5 9.3l6.6-.8z" fill="${on ? '#F2B33D' : '#E4D8C6'}" stroke="${on ? '#C98A1E' : '#CDBDA6'}" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
 function end(ev) {
   const win = ev.t === 'win';
   G.state = win ? 'won' : 'lost';
   if (win) { SFX.win(); prog = ev.progress; } else SFX.lose();
-  const next = win && G.idx < C.levels.length - 1;
-  $('toast').hidden = true;
-  const st = n => '<div class="stars">' + '★'.repeat(n) + '<i>' + '★'.repeat(3 - n) + '</i></div>';
-  showCard(win
-    ? `<h2>房間收納好了！</h2>${st(ev.stars)}<p>${G.name}，用時 ${fmt(ev.seconds)}${ev.record ? '，新紀錄' : ''}，放錯家具 ${ev.mistakes} 次。${ev.stars < 3 ? '一次都不放錯就有三顆星。' : ''}</p>`
-    : ev.why === 'time'
-    ? `<h2>時間到了</h2><p>沒在時間內清空房間。先找箱子要的東西，眼睛先掃最上面那層。</p>`
-    : `<h2>暫存架滿了</h2><p>${CAP} 格都塞滿，沒地方放了。先找箱子要的東西，用不到的別亂拿。</p>`,
-    [next ? ['下一關', () => startLevel(G.idx + 1), 1] : null, [win ? '再玩一次' : '重來', () => startLevel(G.idx), !next], ['選關卡', showMenu, 0]].filter(Boolean));
+  const next = win && G.idx < C.levels.length - 1 ? C.levels[G.idx + 1] : null;
+  $('toast').hidden = true; closeMore();
+  const rib = `<div class="ribbon">${G.name}</div>`;
+  if (win) {
+    const n = ev.stars || 0, cf = ['#F2B33D', '#E5739A', '#7FC8E0', '#8A6FD1', '#7FD39A'];
+    const conf = RM ? '' : cf.map((c, i) => `<div class="cf" style="left:${12 + i * 18}%;top:${-150 + (i % 2) * 24}px;background:${c};animation-delay:${i * .3}s"></div>`).join('');
+    showCard(`${conf}${rib}<h2>房間收納好了！</h2>
+      <div class="bigstars" role="img" aria-label="${n} 顆星">${STAR(52, n >= 1)}${STAR(68, n >= 2)}${STAR(52, n >= 3)}</div>
+      <div class="stats"><div><small>用時</small><b>${fmt(ev.seconds)}</b>${ev.record ? '<em>新紀錄！</em>' : ''}</div>
+      <div><small>放錯家具</small><b>${ev.mistakes} 次</b>${ev.mistakes ? '<em>零失誤就三顆星</em>' : '<em class="g">一次都沒錯</em>'}</div></div>`,
+      [next ? [`下一關：${next.name}`, () => startLevel(G.idx + 1), 1] : ['再玩一次', () => startLevel(G.idx), 1],
+       next ? ['再玩一次', () => startLevel(G.idx), 0] : null, ['選關卡', showMenu, 0]].filter(Boolean), 'win');
+  } else {
+    showCard(`${rib}<h2>${ev.why === 'time' ? '時間到了' : '暫存托盤滿了'}</h2><p>${ev.why === 'time'
+      ? '沒在時間內清空房間。先找箱子要的東西，眼睛先掃最上面那層。'
+      : `${CAP} 格都塞滿，沒地方放了。先找箱子要的東西，用不到的別亂拿。`}</p>`,
+      [['再試一次', () => startLevel(G.idx), 1], ['選關卡', showMenu, 0]], 'end');
+  }
 }
-function showCard(html, buttons) {
-  const c = $('card'); c.innerHTML = html + '<div class="row"></div>';
+// 卡片：第一個主要按鈕放大一排，其他並排在下面
+function showCard(html, buttons, mode = '') {
+  const ov = $('ov'), c = $('card');
+  ov.className = 'ov' + (mode ? ' ' + mode : '');
+  ov.style.backgroundImage = mode === 'win' && G && C.roomImages[G.room] ? `url(${C.roomImages[G.room]})` : '';
+  c.innerHTML = html + '<div class="btns"></div>';
+  const box = c.querySelector('.btns'); let two = null;
   buttons.forEach(([t, fn, main]) => {
-    const b = document.createElement('button'); b.className = 'btn' + (main ? ' main' : '');
-    if (!main) { b.style.background = '#e9dcc8'; b.style.color = '#2b2118'; }
-    b.textContent = t; b.onclick = () => { $('ov').hidden = true; fn(); }; c.querySelector('.row').appendChild(b);
+    const b = document.createElement('button'); b.className = main ? 'big' : 'sec';
+    b.textContent = t; b.onclick = () => { ov.hidden = true; fn(); };
+    if (main) box.appendChild(b);
+    else { if (!two) { two = document.createElement('div'); two.className = 'two'; box.appendChild(two); } two.appendChild(b); }
   });
-  $('ov').hidden = false;
+  ov.hidden = false;
 }
+// 關卡選單：一個房間一張卡片，縮圖用房間整張圖
 function showMenu() {
-  const c = $('card');
-  c.innerHTML = '<h2>整理出租屋</h2>' + accountHTML() + C.levels.map((lv, i) => {
-    const lock = i >= prog.unlocked, pb = prog.best[lv.id], ps = (prog.stars || {})[lv.id] || 0;
-    const em = lv.cats.slice(0, 4).map(k => CATS[k].emoji[0]).join('');
-    return `<button class="lv" data-i="${i}" ${lock ? 'disabled' : ''}><span class="em">${em}</span><span><b>${lv.name}</b><small>${lv.cats.length} 類 · ${lv.total} 件 · 限時 ${fmt(lv.time)}</small></span><span class="st">${lock ? '未解鎖' : pb ? `${'★'.repeat(ps)}<br>最佳 ${fmt(pb)}` : '可玩'}</span></button>`;
-  }).join('') + `<p class="note">${C.cloudSave ? '進度存在雲端資料庫（MongoDB）。' : '進度存在伺服器的 data/progress.json。'}${C.user ? '' : '沒登入時進度只跟著這個瀏覽器。'}</p>`;
+  closeMore();
+  const ov = $('ov'), c = $('card');
+  ov.className = 'ov page'; ov.style.backgroundImage = '';
+  const stars = C.levels.reduce((a, lv) => a + ((prog.stars || {})[lv.id] || 0), 0);
+  const rooms = [];
+  C.levels.forEach((lv, i) => {
+    let r = rooms.find(x => x.room === lv.room);
+    if (!r) rooms.push(r = { room: lv.room, list: [] });
+    r.list.push(i);
+  });
+  const cur = Math.min(C.levels.length - 1, prog.unlocked - 1);
+  const lock = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-label="未解鎖" role="img"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
+  c.innerHTML = `<header class="mh"><div><h2>整理出租屋</h2><p>今天也來收一間房間吧</p></div><div class="stot">${STAR(16, true)}<span>${stars} / ${C.levels.length * 3}</span></div></header>` +
+    rooms.map(r => {
+      const rm = C.rooms[r.room], img = C.roomImages[r.room], first = r.list[0];
+      const opened = first < prog.unlocked, done = r.list.every(i => prog.best[C.levels[i].id]), here = r.list.includes(cur) && !done;
+      const cats = [...new Set(r.list.flatMap(i => C.levels[i].cats))].slice(0, 3).map(k => CATS[k].name).join('、');
+      const thumb = `<div class="rthumb">${img ? `<img src="${img}" alt="${rm.name}"${img.endsWith('.webp') ? '' : ' class="pix"'}>` : ''}` +
+        (!opened ? `<div class="lock">${lock.replace('12', '18').replace('12', '18')}過了${C.levels[first - 1] ? C.levels[first - 1].name : '前一關'}才會開</div>`
+         : done ? '<span class="tag done">全部過關</span>' : here ? '<span class="tag here">玩到這裡</span>' : '') + '</div>';
+      if (!opened) return `<section class="rcard locked">${thumb}</section>`;
+      const btns = r.list.map(i => {
+        const lv = C.levels[i], id = lv.id.replace(/^\D+/, ''), st = (prog.stars || {})[lv.id] || 0, beaten = !!prog.best[lv.id];
+        if (i >= prog.unlocked) return `<button class="lv" data-i="${i}" disabled><b>${id}</b>${lock}</button>`;
+        if (!beaten) return `<button class="lv go" data-i="${i}"><b>${id}</b><span class="st">開始 ▶</span></button>`;
+        return `<button class="lv" data-i="${i}" title="最佳 ${fmt(prog.best[lv.id])}"><b>${id}</b><span class="st">${'★'.repeat(st)}<i>${'★'.repeat(3 - st)}</i></span></button>`;
+      }).join('');
+      return `<section class="rcard${here ? ' cur' : ''}">${thumb}<div class="rrow"><div><h3>${rm.name}</h3><small>${cats}</small></div>${btns}</div></section>`;
+    }).join('') + accountHTML() +
+    `<p class="note">${C.cloudSave ? '進度存在雲端資料庫（MongoDB）。' : '進度存在伺服器的 data/progress.json。'}${C.user ? '' : '沒登入時進度只跟著這個瀏覽器。'}</p>`;
   c.querySelectorAll('.lv').forEach(b => b.onclick = () => startLevel(+b.dataset.i));
   bindAccount(c);
-  $('ov').hidden = false;
+  ov.hidden = false; ov.scrollTop = 0;
 }
 
 // ---- 帳號登入（自己設定帳號密碼）----
@@ -693,14 +839,18 @@ async function logout() {
   location.reload();
 }
 function showRules() {
-  showCard(`<h2>怎麼玩</h2><ol class="rules"><li>點房間裡的物品，只拿得到最上面那件（被壓住的會變暗）。</li><li>符合上方箱子類別的會飛進箱子；不符合的放上暫存架。</li><li>箱子裝滿就換下一箱，暫存架上同類的會自己飛進去。</li><li>暫存架 ${CAP} 格全滿、或時間到就輸。</li><li>房間清空後要收納：打開書櫃、衣櫃、冰箱、抽屜、玩具箱，把東西一件件放上層板，一層放不下就換一層。放錯家具會扣星星。</li></ol><p>每關都一定解得開，但要動作快、別亂拿。</p>`,
+  showCard(`<h2>怎麼玩</h2><ol class="rules"><li>房間可以左右拖曳看，或按「看全景」看整間。</li><li>點房間裡的物品，只拿得到最上面那件（被壓住的會變暗）。</li><li>符合上方箱子類別的會飛進箱子；不符合的放上最下面的暫存托盤。</li><li>箱子裝滿就換下一箱，托盤上同類的會自己飛進去。</li><li>托盤 ${CAP} 格全滿、或時間到就輸。</li><li>房間清空後要收納：點櫃子（或上面的按鈕）讓它從下面滑上來，先點一件東西，再點亮起來的層板放進去。放錯家具會扣星星。</li></ol><p>每關都一定解得開，但要動作快、別亂拿。</p>`,
     [['開始整理', () => store.set('seenRules', true), 1]]);
 }
 
+function closeMore() { $('more').hidden = true; $('bMore').setAttribute('aria-expanded', 'false'); }
 $('bMenu').onclick = () => { if (!busy) showMenu(); };
-$('bRe').onclick = () => { if (!busy && G) startLevel(G.idx); };
-const sndLabel = () => $('bSnd').textContent = sound ? '音效開' : '音效關'; sndLabel();
+$('bMore').onclick = e => { e.stopPropagation(); const h = !$('more').hidden; $('more').hidden = h; $('bMore').setAttribute('aria-expanded', String(!h)); };
+document.addEventListener('pointerdown', e => { if (!$('more').hidden && !e.target.closest('#more,#bMore')) closeMore(); }, true);
+$('bRe').onclick = () => { closeMore(); if (!busy && G) startLevel(G.idx); };
+$('bHelp').onclick = () => { closeMore(); showRules(); };
+const sndLabel = () => $('bSnd').textContent = sound ? '音效：開' : '音效：關'; sndLabel();
 $('bSnd').onclick = () => { sound = !sound; store.set('sound', sound); sndLabel(); SFX.pick(); };
 new ResizeObserver(() => layout()).observe(area);
-window.__tidy = { get G() { return G; }, get scale() { return [scaleX, scaleY]; }, get busy() { return busy; }, get cab() { return cab; }, get sel() { return sel; }, hitTest: (x, y) => hitTest(x, y), isBlocked: it => isBlocked(it) };   // 除錯用
+window.__tidy = { get V() { return V; }, panTo: x => panTo(x, false), get G() { return G; }, get scale() { return [scaleX, scaleY]; }, get busy() { return busy; }, get cab() { return cab; }, get sel() { return sel; }, hitTest: (x, y) => hitTest(x, y), isBlocked: it => isBlocked(it) };   // 除錯用
 })();
