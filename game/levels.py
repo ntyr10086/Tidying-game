@@ -59,46 +59,52 @@ def _s(cat, kind, x, y, w, h, color, name):
 
 
 ROOMS = {
-    # 臥室、廚房、書房、浴室：背景是素材包的房間圖，原圖 1:1 放在上面（tools/make_bg_from_assets.py 產生 static/rooms/*.webp），
-    # 下面延伸地板。收納家具的框對準圖上的家具；臥室、浴室下方的收納箱是另外畫上去的。
+    # 臥室、廚房、書房、浴室：背景是素材包的房間圖，整張完整顯示（畫面是橫的 1024:559，不裁、不接地板）。
+    #   zones：東西會散落的地方（%，x0, y0, x1, y1，指東西「底部」的位置）：地板、地毯、床上、桌面…
+    #   item_scale：橫的畫面比較矮，東西畫小一點
+    #   storage 的框對準圖上的家具。
     "bed": {
-        "name": "臥室", "wall": "#e6dcf5", "floor": "#e9d6cc", "wall_y": 50, "furniture": [],
+        "name": "臥室", "wall": "#e6dcf5", "floor": "#e9d6cc", "wall_y": 0, "furniture": [], "item_scale": 0.55,
+        "zones": [(13, 47, 46, 60), (30, 75, 88, 97), (50, 61, 62, 72), (80, 73, 98, 97), (3, 88, 28, 99)],
         "storage": [
-            _s("personal", "cabinet", 0.5, 17, 12, 11, "#f6efe6", "床頭櫃"),
-            _s("accessory", "drawer", 44, 21.5, 39.5, 17.5, "#f6f3f0", "梳妝台"),
-            _s("bottoms", "drawer", 86, 23.5, 14, 16.5, "#c9bde3", "抽屜櫃"),
-            _s("tops", "chest", 5, 82, 42, 14, "#bfe3d3", "衣物收納箱"),
-            _s("shoes", "chest", 55, 82, 40, 14, "#f3c7d3", "鞋櫃"),
+            _s("personal", "cabinet", 30.5, 30, 11, 18, "#f6efe6", "床頭櫃"),
+            _s("accessory", "drawer", 62, 38, 27, 15, "#f6f3f0", "梳妝台"),
+            _s("bottoms", "drawer", 91, 42, 9, 14, "#c9bde3", "抽屜櫃上層"),
+            _s("shoes", "drawer", 91, 56, 9, 16, "#c9bde3", "抽屜櫃下層"),
+            _s("tops", "chest", 5, 62, 23, 20, "#f4c9d4", "床底收納"),
         ],
     },
     "kitchen": {
-        "name": "廚房", "wall": "#f4f4f2", "floor": "#ecdcc8", "wall_y": 50, "furniture": [],
+        "name": "廚房", "wall": "#f4f4f2", "floor": "#ecdcc8", "wall_y": 0, "furniture": [], "item_scale": 0.55,
+        "zones": [(43, 57, 77, 62), (9, 57, 27, 61), (2, 88, 98, 99), (24, 66, 41, 86), (80, 81, 98, 90)],
         "storage": [
-            _s("dishes", "cabinet", 0.5, 12, 24, 8.5, "#f6f3ea", "吊櫃左"),
-            _s("serveware", "cabinet", 26, 12, 20, 8.5, "#f6f3ea", "吊櫃右"),
-            _s("utensil", "drawer", 0.5, 23.5, 46, 8.5, "#bfe3cf", "流理台下櫃"),
-            _s("drink", "fridge", 47, 16.5, 14, 6, "#f6c6cf", "冰箱上層"),
-            _s("fridge", "fridge", 47, 22.5, 14, 9.5, "#f6c6cf", "冰箱下層"),
-            _s("cookware", "wardrobe", 72, 11.5, 25, 33.5, "#ead7b4", "高櫃"),
-            _s("produce", "drawer", 13, 32.5, 27, 16, "#bfe3cf", "中島左邊"),
-            _s("condiment", "cabinet", 40.5, 32.5, 27, 16, "#bfe3cf", "中島右邊"),
+            _s("dishes", "cabinet", 25, 21, 12, 15, "#f6f3ea", "吊櫃左"),
+            _s("serveware", "cabinet", 37, 21, 12, 15, "#f6f3ea", "吊櫃右"),
+            _s("utensil", "drawer", 25, 49, 16, 12, "#bfe3cf", "流理台下櫃"),
+            _s("drink", "fridge", 63, 30, 11, 11, "#f6c6cf", "冰箱上層"),
+            _s("fridge", "fridge", 63, 41, 11, 16, "#f6c6cf", "冰箱下層"),
+            _s("cookware", "wardrobe", 81, 20, 14, 60, "#ead7b4", "高櫃"),
+            _s("produce", "drawer", 42, 63, 19, 22, "#bfe3cf", "中島左邊"),
+            _s("condiment", "cabinet", 61, 63, 18, 22, "#bfe3cf", "中島右邊"),
         ],
     },
     "study": {
-        "name": "書房", "wall": "#f4f4f2", "floor": "#f0dcb8", "wall_y": 52, "furniture": [],
+        "name": "書房", "wall": "#f4f4f2", "floor": "#f0dcb8", "wall_y": 0, "furniture": [], "item_scale": 0.55,
+        "zones": [(35, 49, 80, 52), (29, 78, 81, 98), (7, 72, 26, 79), (2, 92, 28, 99)],
         "storage": [
-            _s("stationery", "drawer", 6.5, 29.5, 12.5, 11.5, "#ead7b4", "書桌抽屜"),
-            _s("decor", "cabinet", 34, 12, 27, 8.5, "#ead7b4", "壁架"),
-            _s("tech", "cabinet", 61.5, 29.5, 11, 16.5, "#bfe3cf", "書桌櫃"),
-            _s("book", "bookcase", 73, 8, 22.5, 47, "#ead7b4", "書櫃"),
+            _s("stationery", "drawer", 37, 56, 9, 16, "#ead7b4", "書桌抽屜"),
+            _s("decor", "cabinet", 55, 21, 19, 14, "#ead7b4", "壁架"),
+            _s("tech", "cabinet", 74, 57, 8, 25, "#bfe3cf", "書桌櫃"),
+            _s("book", "bookcase", 82, 14, 15, 83, "#ead7b4", "書櫃"),
         ],
     },
     "bath": {
-        "name": "浴室", "wall": "#e6dcf5", "floor": "#efdcc4", "wall_y": 50, "furniture": [],
+        "name": "浴室", "wall": "#e6dcf5", "floor": "#efdcc4", "wall_y": 0, "furniture": [], "item_scale": 0.55,
+        "zones": [(10, 54, 38, 60), (57, 45, 86, 47.5), (40, 74, 88, 98), (2, 91, 40, 99)],
         "storage": [
-            _s("bathcare", "chest", 8, 82, 40, 14, "#c8e6f0", "沐浴用品籃"),
-            _s("oral", "cabinet", 35.5, 25, 45, 19, "#bfe3cf", "洗手台櫃"),
-            _s("towel", "bookcase", 81, 7.5, 18.5, 37.5, "#ead7b4", "毛巾架"),
+            _s("bathcare", "chest", 6, 52, 32, 36, "#f7f7f7", "浴缸"),
+            _s("oral", "cabinet", 57, 46, 28, 24, "#bfe3cf", "洗手台櫃"),
+            _s("towel", "bookcase", 87, 14, 10, 66, "#ead7b4", "毛巾架"),
         ],
     },
     "living": {

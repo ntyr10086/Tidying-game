@@ -66,7 +66,6 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 ui-rounded,"SF
 .area{cursor:pointer}
 #field .it{position:absolute;left:0;top:0;width:var(--s);height:var(--s);pointer-events:none;will-change:transform}
 #field .it>div{position:absolute;inset:0;display:grid;place-items:center;font-size:calc(var(--s)*.86);line-height:1}
-#field .it .dk{filter:brightness(.5) saturate(.7)}
 #field .shadow{position:absolute;left:0;top:0;border-radius:50%;background:rgba(70,35,50,.3);pointer-events:none;transform-origin:50% 50%;will-change:transform}
 .scene{position:absolute;inset:0;background-size:100% 100%;image-rendering:pixelated}
 img.px{width:100%;height:100%;object-fit:contain;display:block}
@@ -172,3 +171,10 @@ img.px{width:100%;height:100%;object-fit:contain;display:block}
 .acct.login .row .btn{flex:1}
 .acct .err{color:#c0392b;min-height:1em;opacity:1}
 .acct .btn.main{background:#f2b33d}.acct.login input{-webkit-user-select:text;user-select:text}
+
+/* 素材包的房間：橫的畫面，整張房間完整顯示 */
+#app.wide{max-width:1000px}
+.area.wide{flex:none;aspect-ratio:1024/559;width:min(calc(100% - 24px),calc((100dvh - 390px) * 1.832));align-self:center;margin:4px 12px 0}
+.area.wide .toast{position:fixed;left:50%;right:auto;bottom:max(16px,env(safe-area-inset-bottom,0px));width:min(456px,calc(100% - 32px));transform:translateX(-50%)}   /* 提示放在房間下面，不蓋住房間 */
+.area.wide .cab{position:fixed;z-index:60}
+#app.wide .bins,#app.wide .pend,#app.wide .shelf{width:min(536px,calc(100% - 24px));align-self:center;box-sizing:border-box;margin-left:auto;margin-right:auto}

@@ -39,7 +39,7 @@ class Game:
         self.seconds = 0
         self.limit = self.level.get("time", 0)
         self.total = sum(n for _, n in self.level["tasks"])
-        self.size = item_size(self.total)
+        self.size = round(item_size(self.total) * self.room.get("item_scale", 1))
         order = [{"cat": c, "need": n} for c, n in self.level["tasks"]]
         self.rng.shuffle(order)
         self.solution = self._solution_sequence(order)    # 一條保證走得通的拿取順序（類別）
@@ -59,18 +59,25 @@ class Game:
         """seq[0] 是第一件要拿的。掉落順序倒過來：最後才拿的最先掉（墊在最底下）。"""
         n = len(seq)
         wall_y = self.room["wall_y"]
-        # 幾個「堆」的中心，散在整片地板和家具上，物品落在堆的附近 → 堆成一座座小山
-        piles = [(self.rng.uniform(8, 92), self.rng.uniform(wall_y + 4, 94)) for _ in range(max(5, n // 6))]
+        zones = self.room.get("zones") or [(5, wall_y + 3, 95, 96)]     # 東西可以落的區域（地板、床上、桌面…）
+        weights = [(z[2] - z[0]) * (z[3] - z[1]) for z in zones]
+        # 幾個「堆」的中心，散在這些區域裡，物品落在堆的附近 → 堆成一座座小山
+        piles = []
+        for _ in range(max(5, n // 6)):
+            z = self.rng.choices(zones, weights)[0]
+            piles.append((z, self.rng.uniform(z[0], z[2]), self.rng.uniform(z[1], z[3])))
         items = []
         for k, cat in enumerate(seq):
-            if self.rng.random() < 0.4:                 # 四成平均撒滿整片地板
-                cx, cy, sx, sy = 50, (wall_y + 96) / 2, 28, (96 - wall_y) / 3.2
+            if self.rng.random() < 0.4:                 # 四成平均撒在某個區域
+                z = self.rng.choices(zones, weights)[0]
+                x, y = self.rng.uniform(z[0], z[2]), self.rng.uniform(z[1], z[3])
             else:                                       # 六成落在某一堆附近
-                (cx, cy), sx, sy = self.rng.choice(piles), 9, 6
+                z, cx, cy = self.rng.choice(piles)
+                x, y = self.rng.gauss(cx, 7), self.rng.gauss(cy, 3)
+            x, y = min(z[2], max(z[0], x)), min(z[3], max(z[1], y))
             items.append({
                 "id": k, "cat": cat, "v": self.rng.randrange(100),
-                "x": round(min(95, max(5, self.rng.gauss(cx, sx))), 1),          # 掉落位置（地板平面 %）
-                "y": round(min(96, max(wall_y + 3, self.rng.gauss(cy, sy))), 1),
+                "x": round(x, 1), "y": round(y, 1),                              # 掉落位置（%，東西底部）
                 "rot": round(self.rng.uniform(-35, 35), 1),                      # 平躺時轉的角度（度）
                 "k": 0,                                                          # 第幾種造型（下面算）
                 "drop": n - 1 - k,                                               # 越早要拿的越晚掉
@@ -347,7 +354,7 @@ class Game:
         return {
             "idx": self.idx, "id": self.level["id"], "name": self.level["name"], "room": self.level["room"],
             "cap": self.cap, "limit": self.limit, "grace": self.GRACE, "total": self.total, "size": self.size, "world": WORLD,
-            "wall_y": self.room["wall_y"], "furniture": [f for f in self.room["furniture"] if f.get("solid", True)],
+            "wall_y": self.room["wall_y"], "zones": self.room.get("zones"), "furniture": [f for f in self.room["furniture"] if f.get("solid", True)],
             "items": [{k: it[k] for k in ("id", "cat", "v", "k", "x", "y", "drop", "rot")} for it in self.items if it["alive"]],
             "storage": [{k: st[k] for k in ("cat", "kind", "x", "y", "w", "h", "color", "name")} for st in self.room["storage"]],
             "bins": self.bins, "pending": self.pending_view(),

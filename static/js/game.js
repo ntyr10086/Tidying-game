@@ -91,6 +91,17 @@ function spawn(it) {
   it.el.hidden = false; it.sh.hidden = false;
   G.live.push(it);
 }
+// 有 zones 的房間：東西只能待在地板、床上、桌面這些區域（滑出去就拉回最近的區域）
+function inZone(it, W, H) {
+  let best = null, bd = 1e9;
+  for (const z of G.zones) {
+    const x0 = z[0] / 100 * W, y0 = z[1] / 100 * H, x1 = z[2] / 100 * W, y1 = z[3] / 100 * H;
+    const cx = Math.min(x1, Math.max(x0, it.X)), cy = Math.min(y1, Math.max(y0, it.Y)), dd = (cx - it.X) ** 2 + (cy - it.Y) ** 2;
+    if (dd < bd) { bd = dd; best = [cx, cy]; }
+    if (dd === 0) return;
+  }
+  if (best) { it.X = best[0]; it.Y = best[1]; }
+}
 function step(dt) {
   const W = G.world.w, H = G.world.h, r = G.r, wallY = G.wall_y / 100 * H;
   for (const it of G.live) {
@@ -115,6 +126,7 @@ function step(dt) {
     }
     it.X = Math.min(W - r, Math.max(r, it.X));
     it.Y = Math.min(H - r * 0.5, Math.max(wallY + r * 0.5, it.Y));
+    if (G.zones) inZone(it, W, H);
   }
   if (!G.settled) {                                    // 開場掉落時：同一高度太近的互相推開，避免整件疊在同一點
     for (let i = 0; i < G.live.length; i++) for (let j = i + 1; j < G.live.length; j++) {
@@ -153,8 +165,8 @@ function tick(t) {
   }
   const s = G.size, hs = s / 2;
   for (const it of G.live) {
-    const sy = it.Y - it.z - G.t;                     // 頂面中心的螢幕 y
-    it.el.style.transform = `translate(${it.X - hs}px,${sy - hs}px)`;
+    const sy = it.Y - it.z;                           // 底部碰到的位置（站在地上或別的東西上）
+    it.el.style.transform = `translate(${it.X - hs}px,${sy - s}px)`;
     it.el.style.zIndex = drawKey(it.Y, it.z) * 2 + 2;
     const gap = Math.max(0, it.z - it.sup), k = Math.max(.35, 1 - gap / 200);
     it.sh.style.transform = `translate(${it.X - G.r * 1.1}px,${it.Y - it.sup - G.r * .62}px) scale(${k})`;
@@ -168,10 +180,10 @@ requestAnimationFrame(tick);
 // 點擊：找出點到的物品裡「畫在最上面」的那件
 function hitTest(px, py) {
   let best = null, bestKey = -1e9;
-  const rx = G.size * .44, ry = G.size * .44 * .72;
+  const rx = G.size * .42, ry = G.size * .46;          // 直立的圖：以圖的中心算
   for (const it of G.live) {
-    const cx = it.X, cy = it.Y - it.z - G.t / 2;
-    const dx = (px - cx) / rx, dy = (py - cy) / (ry + G.t / 2);
+    const cx = it.X, cy = it.Y - it.z - G.size / 2;
+    const dx = (px - cx) / rx, dy = (py - cy) / ry;
     if (dx * dx + dy * dy <= 1) { const k = drawKey(it.Y, it.z); if (k > bestKey) { bestKey = k; best = it; } }
   }
   return best;
@@ -179,7 +191,10 @@ function hitTest(px, py) {
 
 // ---- 畫關卡 ----
 function buildLevel(d) {
-  const W = d.world.w, H = Math.max(420, Math.min(900, Math.round(W * area.clientHeight / Math.max(1, area.clientWidth))));
+  const bgUrl = C.roomImages[d.room], wide = !!(bgUrl && bgUrl.endsWith('.webp'));   // 素材包的房間圖：橫的、整張完整顯示
+  $('app').classList.toggle('wide', wide); area.classList.toggle('wide', wide);
+  const W = d.world.w, H = wide ? Math.round(W * 559 / 1024)
+    : Math.max(420, Math.min(900, Math.round(W * area.clientHeight / Math.max(1, area.clientWidth))));
   G = { ...d, world: { w: W, h: H }, itemsById: {}, left: d.items.length, dropQueue: [], dropClock: 0, settled: false, live: [] };
   G.r = d.size * 0.4; G.t = d.size * 0.2;
   G.furn = d.furniture.map(f => ({ x: f.x / 100 * W, y: f.y / 100 * H, w: f.w / 100 * W, d: f.d / 100 * H, h: f.h / 100 * H }));
@@ -195,13 +210,10 @@ function buildLevel(d) {
   field.innerHTML = '';
   field.style.width = W + 'px'; field.style.height = H + 'px';
   field.style.setProperty('--s', d.size + 'px');
-  const tt = G.t * 0.55;
   d.items.forEach(it => {
     const el = document.createElement('div'); el.className = 'it'; el.hidden = true;
-    const flat = `scale(1,.72) rotate(${it.rot}deg)`, ic = icon(it.cat, it.v);
-    el.innerHTML = `<div class="dk" style="transform:translateY(${tt}px) ${flat}">${ic}</div>` +
-                   `<div class="dk" style="transform:translateY(${tt / 2}px) ${flat}">${ic}</div>` +
-                   `<div style="transform:${flat}">${ic}</div>`;
+    const tilt = ((it.rot % 30) + 30) % 30 - 15;                 // 直立的貼紙，只歪一點點（不壓扁、不躺平）
+    el.innerHTML = `<div style="transform:rotate(${tilt * .7}deg)">${icon(it.cat, it.v)}</div>`;
     const sh = document.createElement('div'); sh.className = 'shadow'; sh.hidden = true;
     sh.style.width = G.r * 2.2 + 'px'; sh.style.height = G.r * 1.24 + 'px';
     field.appendChild(sh); field.appendChild(el);
@@ -435,7 +447,7 @@ function select(it) {
 
 // 打開收納家具：門打開（抽屜拉出、箱蓋掀開），裡面是 S 層層板，每層長 L（半格 hu 像素）
 function openCab(ci) {
-  const c = G.store[ci], ar = area.getBoundingClientRect();
+  const c = G.store[ci], ar = area.classList.contains('wide') ? { width: innerWidth, height: innerHeight } : area.getBoundingClientRect();
   const book = c.cat === 'book', ov = book ? .55 : .8, W = book ? c.L * ov : c.L * ov + (1 - ov) * 4;   // 書只露出細細的書脊緊緊排；其他東西微微重疊
   const hu = Math.floor(Math.min((ar.width - 64) / W, (ar.height - 170) / (c.S * 5), 30));
   const root = $('cab'); root.innerHTML = ''; root.hidden = false; root.className = 'cab k-' + c.kind;
